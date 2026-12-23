@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/compute/UploadStore.hpp"
 #include "xmesh/core/compute/protocol.hpp"
 #include "x/security/crypto/random.hpp"
+#include "x/security/crypto/bytes.hpp"
 #include "x/app/paths/files.hpp"
 #include <algorithm>
 #include <fstream>
@@ -147,7 +148,7 @@ xmesh::compute::Upload xmesh::compute::UploadStore::finish(std::string_view id, 
     std::error_code error;
 
     if (upload.received != upload.size) refuse("incomplete upload: " + std::to_string(upload.received) + " bytes received");
-    if (!upload.sha256.empty() && entry.digest.hex() != upload.sha256) {
+    if (!upload.sha256.empty() && x::security::to_hex(entry.digest.digest()) != upload.sha256) {
         this->erase_(upload.id);
         throw utils::exception::ErrorException(utils::exception::InternalCode::Codec, "the capture was damaged on the way");
     }

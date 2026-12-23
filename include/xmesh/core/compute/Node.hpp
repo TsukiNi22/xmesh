@@ -28,13 +28,13 @@ File Description:
     #include "JobQueue.hpp"                          // xmesh::compute::JobQueue, Builder, QueueListener
     #include "Session.hpp"                           // xmesh::compute::Session
     #include "HttpApi.hpp"                           // xmesh::compute::HttpApi
-    #include "Worker.hpp"                            // xmesh::compute::Worker
     #include "Tokens.hpp"                            // xmesh::compute::Tokens
     #include <x/security/pairing/DeviceRegistry.hpp> // x::security::DeviceRegistry, Device
     #include <x/security/pairing/PairingCode.hpp>    // x::security::PairingCode
     #include <x/security/pairing/HostAuth.hpp>       // x::security::HostAuth
     #include <x/security/tls/Certificate.hpp>        // x::security::Certificate
     #include <x/net/http/Server.hpp>                 // x::net::Server, Handler
+    #include <x/app/job/Worker.hpp>                  // x::app::Worker, Backlog
     #include <x/net/loop/Loop.hpp>                   // x::net::Loop
     #include <filesystem>                            // std::filesystem
     #include <functional>                            // std::function
@@ -64,8 +64,8 @@ using Approve = std::function<void(const x::security::Device& device, std::funct
 /* CLASS */
 
 /*
- * The loop receives and sends, the worker runs the sessions: what a message costs (disk, digest, key
- * derivation) never stops the other connections
+ * The loop receives and sends, the worker runs the sessions and the API: what a message or a request
+ * costs (disk, digest, key derivation) never stops the other connections
 */
 class Node {
     private:
@@ -86,7 +86,7 @@ class Node {
         std::set<std::shared_ptr<Peer>> _peers; // on the loop only
         xmesh::compute::QueueListener _report;
         std::filesystem::file_time_type _registryTime;
-        xmesh::compute::Worker _worker; // last: what is left is run while the rest still exists
+        x::app::Worker _worker; // last: what is left is run while the rest still exists
 
         // ---------- Pre-Function -------- //
         _nodiscard xmesh::compute::Services services_(void);

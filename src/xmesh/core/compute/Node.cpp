@@ -37,7 +37,7 @@ static constexpr std::size_t MESSAGE_COST = 1024; // counted for each message: t
 struct xmesh::compute::Node::Peer {
     std::weak_ptr<x::net::WebSocket> socket;
     std::unique_ptr<xmesh::compute::Session> session; // called on the worker only
-    xmesh::compute::Backlog backlog{BACKLOG};
+    x::app::Backlog backlog{BACKLOG};
 };
 
 static std::filesystem::path prepared(const std::filesystem::path& folder)
@@ -83,8 +83,11 @@ void xmesh::compute::Node::start(x::net::Handler pages)
     this->_server->route("GET", "/", [](const x::net::Request&) {
         return x::net::Response{303, "text/plain; charset=utf-8", "", {{"Location", "/link.html"}}};
     });
-    this->_server->route("GET", "/api/*", [this](const x::net::Request& request) {return this->_api->handle(request);});
-    this->_server->route("POST", "/api/*", [this](const x::net::Request& request) {return this->_api->handle(request);});
+    // Read and written on the worker, after the messages already received: the loop only sends
+    for (const char* method: {"GET", "POST"})
+        this->_server->routeAsync(method, "/api/*", [this](const x::net::Request& request, x::net::Reply reply) {
+            this->_worker.post([this, request = request, reply = std::move(reply)]() {reply(this->_api->handle(request));});
+        });
     this->_server->websocket("/link", [this](std::shared_ptr<x::net::WebSocket> socket, const x::net::Request& request) {
         this->accept_(std::move(socket), request.peer.text());
     }, [](const x::net::Request& request) {

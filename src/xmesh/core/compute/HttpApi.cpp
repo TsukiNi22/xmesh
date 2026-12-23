@@ -14,13 +14,13 @@ File Name:
 ##  @file HttpApi.cpp
 
 File Description:
-##  Errors as {"error"}: 401 without a valid token, 404 unknown route, 400 refused request
+##  Errors as {"error"}: 401 without a valid token, 404 unknown route, 400 refused request. A file which
+##  cannot be read (404) or an offset past its end (400) is told by its status
 \**************************************************************/
 
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
-#include "xmesh/core/compute/file_piece.hpp"
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/HttpApi.hpp"
 #include <charconv>
@@ -48,16 +48,17 @@ static std::optional<std::uint64_t> number(const std::string& text)
     return value;
 }
 
-// From the offset of the request, the start without one
+// From the offset of the request (the start without one), CHUNK bytes at most: read by the server as it sends
 static x::net::Response piece(const std::filesystem::path& file, const std::string& type, const x::net::Request& request)
 {
     const std::optional<std::uint64_t> offset = number(request.parameter("offset").value_or("0"));
 
     if (!offset) return failure("offset expected", 400);
 
-    xmesh::compute::FilePiece read = xmesh::compute::read_piece(file, *offset);
+    x::net::Response response = x::net::Response::fromFile(file, type, *offset, xmesh::compute::CHUNK);
 
-    return x::net::Response{200, type, std::move(read.data), {{"Cache-Control", "no-store"}, {"X-File-Size", std::to_string(read.size)}}};
+    if (response.status == 200) response.headers = {{"Cache-Control", "no-store"}, {"X-File-Size", std::to_string(std::filesystem::file_size(file))}};
+    return response;
 }
 
 _nodiscard std::optional<std::string> xmesh::compute::HttpApi::device_(const x::net::Request& request) const

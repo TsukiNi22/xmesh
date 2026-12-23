@@ -22,16 +22,16 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp> // _nodiscard
-    #include "Sha256.hpp"      // xmesh::compute::Sha256
-    #include <string_view>     // std::string_view
-    #include <filesystem>      // std::filesystem::path
-    #include <optional>        // std::optional
-    #include <cstdint>         // std::uint64_t
-    #include <chrono>          // std::chrono::seconds, std::chrono::steady_clock
-    #include <string>          // std::string
-    #include <mutex>           // std::mutex
-    #include <map>             // std::map
+    #include <utils/utils.hpp>            // _nodiscard
+    #include <x/security/crypto/hash.hpp> // x::security::Sha256
+    #include <string_view>                // std::string_view
+    #include <filesystem>                 // std::filesystem::path
+    #include <optional>                   // std::optional
+    #include <cstdint>                    // std::uint64_t
+    #include <chrono>                     // std::chrono::seconds, std::chrono::steady_clock
+    #include <string>                     // std::string
+    #include <mutex>                      // std::mutex
+    #include <map>                        // std::map
 
 namespace xmesh::compute { // namespace start
 
@@ -58,7 +58,7 @@ class UploadStore {
     private:
         struct Entry {
             xmesh::compute::Upload upload;
-            xmesh::compute::Sha256 digest; // of the bytes received
+            x::security::Sha256 digest; // of the bytes received
             std::chrono::steady_clock::time_point touched; // last begin() or write()
         };
 

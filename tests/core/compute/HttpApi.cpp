@@ -30,6 +30,13 @@ File Description:
 #include <chrono>
 #include <string>
 
+/* ------------------------------- Tools ------------------------------ */
+// What the server sends of a file answer
+static std::string sent(const x::net::Response& response)
+{
+    return tests::tools::content(response.file).substr(response.offset, response.length);
+}
+
 /* ------------------------------ Fixture ----------------------------- */
 class HttpApiTest: public ::testing::Test {
     protected:
@@ -111,16 +118,16 @@ TEST_F(HttpApiTest, UploadBuildAndResult) {
 
     EXPECT_EQ(result.status, 200);
     EXPECT_EQ(result.type, "model/gltf-binary");
-    EXPECT_EQ(result.body, "model");
+    EXPECT_EQ(sent(result), "model");
     EXPECT_EQ(x::app::Value::parse(this->call_("GET", "/api/jobs").body)["jobs"].size(), 1U);
 
     // The rest of the model, then its end
     const x::net::Response rest = this->call_("GET", "/api/result/" + job, "", "offset=2");
     const std::pair<std::string, std::string> whole{"X-File-Size", "5"};
 
-    EXPECT_EQ(rest.body, "del");
+    EXPECT_EQ(sent(rest), "del");
     EXPECT_NE(std::find(rest.headers.begin(), rest.headers.end(), whole), rest.headers.end());
-    EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=5").body, "");
+    EXPECT_EQ(sent(this->call_("GET", "/api/result/" + job, "", "offset=5")), "");
     EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=6").status, 400);
     EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=x").status, 400);
     EXPECT_EQ(this->call_("GET", "/api/log/" + job, "", "offset=-1").status, 400);
@@ -145,9 +152,9 @@ TEST_F(HttpApiTest, ModelSentByPieces) {
     request.method = "GET";
     request.path = "/api/result/" + job;
     request.headers["authorization"] = "Bearer " + this->_token;
-    EXPECT_EQ(api.handle(request).body.size(), xmesh::compute::CHUNK);
+    EXPECT_EQ(api.handle(request).length, xmesh::compute::CHUNK);
     request.query = "offset=" + std::to_string(xmesh::compute::CHUNK);
-    EXPECT_EQ(api.handle(request).body, "mmm");
+    EXPECT_EQ(sent(api.handle(request)), "mmm");
 }
 
 TEST_F(HttpApiTest, Refusals) {
