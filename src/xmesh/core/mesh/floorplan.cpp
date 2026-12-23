@@ -133,7 +133,7 @@ static std::vector<xmesh::mesh::Outline> chain(const std::vector<Segment>& segme
         at[segments[i][1]].push_back(i);
     }
 
-    const auto walk = [&](std::size_t i, Crossing from) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+    const auto walk = [&](std::size_t i, Crossing from) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
         xmesh::mesh::Outline outline = {points.at(from)};
 
         while (true) {

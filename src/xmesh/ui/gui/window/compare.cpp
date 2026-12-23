@@ -42,6 +42,18 @@ static QDoubleSpinBox* make_length(const double largest, const int decimals, con
     return box;
 }
 
+// How far one side of a comparison is from the other
+static QString figures(const x::design::Texts& texts, const char* side, const xmesh::mesh::Deviation& deviation, const bool scaled)
+{
+    return QString::fromStdString(texts.get("compare.figures", {
+        {"side", x::ui::translate(texts, side).toStdString()},
+        {"n", std::format("{:.0f}", deviation.within * 100.0)},
+        {"median", xmesh::mesh::length_text(deviation.median, scaled)},
+        {"high", xmesh::mesh::length_text(deviation.high, scaled)},
+        {"largest", xmesh::mesh::length_text(deviation.largest, scaled)},
+    }));
+}
+
 _cold QWidget* xmesh::ui::MainWindow::comparePanel_(void)
 {
     QVBoxLayout* body = nullptr;
@@ -132,26 +144,14 @@ bool xmesh::ui::MainWindow::showDifferences_(const bool keep_camera)
     if (!this->_comparison || !this->_project || this->_project->name() != this->_compared) return false;
 
     const xmesh::project::Comparison& comparison = *this->_comparison;
-    const auto length = [&comparison](const double value) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-        return xmesh::mesh::length_text(value, comparison.scaled);
-    };
-    const auto figures = [this, &length](const char* side, const xmesh::mesh::Deviation& deviation) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-        return QString::fromStdString(this->_texts.get("compare.figures", {
-            {"side", this->tr_(side).toStdString()},
-            {"n", std::format("{:.0f}", deviation.within * 100.0)},
-            {"median", length(deviation.median)},
-            {"high", length(deviation.high)},
-            {"largest", length(deviation.largest)},
-        }));
-    };
     const QStringList lines = {
         QString::fromStdString(this->_texts.get("compare.fit", {
-            {"gap", length(comparison.rms)},
+            {"gap", xmesh::mesh::length_text(comparison.rms, comparison.scaled)},
             {"n", std::format("{:.0f}", comparison.overlap * 100.0)},
-            {"tolerance", length(comparison.tolerance)},
+            {"tolerance", xmesh::mesh::length_text(comparison.tolerance, comparison.scaled)},
         })),
-        figures("compare.changed", comparison.changed),
-        figures("compare.missing", comparison.missing),
+        figures(this->_texts, "compare.changed", comparison.changed, comparison.scaled),
+        figures(this->_texts, "compare.missing", comparison.missing, comparison.scaled),
     };
 
     this->_differences->setText(lines.join('\n'));

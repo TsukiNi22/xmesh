@@ -107,12 +107,12 @@ _nodiscard std::vector<xmesh::recon::Step> ColmapDense::plan(const xmesh::recon:
     };
 }
 
-_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_colmap_poses(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT
+_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_colmap_poses(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT (the class is private to this file)
 {
     return std::make_unique<ColmapPoses>(tools);
 }
 
-_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_colmap_dense(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT
+_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_colmap_dense(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT (the class is private to this file)
 {
     return std::make_unique<ColmapDense>(tools);
 }

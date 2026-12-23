@@ -26,10 +26,14 @@ File Description:
 #include <cmath>
 #include <map>
 
-// A directed edge in one number
-static std::uint64_t edge_key(const std::uint32_t from, const std::uint32_t to)
+// First point of the piece of i, with path halving
+static std::uint32_t root_of(std::vector<std::uint32_t>& parent, std::uint32_t i)
 {
-    return (static_cast<std::uint64_t>(from) << 32) | to;
+    while (parent[i] != i) {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    return i;
 }
 
 void xmesh::mesh::weld(xmesh::mesh::Mesh& mesh, const double tolerance)
@@ -69,21 +73,13 @@ _nodiscard std::vector<std::uint32_t> xmesh::mesh::pieces(const xmesh::mesh::Mes
 
     std::iota(parent.begin(), parent.end(), 0u);
 
-    // Union of the points of each triangle, with path halving
-    const auto root = [&parent](std::uint32_t i) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-        while (parent[i] != i) {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        return i;
-    };
-
+    // Union of the points of each triangle
     for (const xmesh::mesh::Triangle& t: mesh.triangles) {
-        parent[root(t[1])] = root(t[0]);
-        parent[root(t[2])] = root(t[0]);
+        parent[root_of(parent, t[1])] = root_of(parent, t[0]);
+        parent[root_of(parent, t[2])] = root_of(parent, t[0]);
     }
     for (std::size_t i = 0; i < mesh.triangles.size(); ++i)
-        result[i] = names.try_emplace(root(mesh.triangles[i][0]), static_cast<std::uint32_t>(names.size())).first->second;
+        result[i] = names.try_emplace(root_of(parent, mesh.triangles[i][0]), static_cast<std::uint32_t>(names.size())).first->second;
     return result;
 }
 
@@ -95,7 +91,7 @@ static std::unordered_map<std::uint64_t, std::uint32_t> directed_edges(const xme
     edges.reserve(mesh.triangles.size() * 3);
     for (const xmesh::mesh::Triangle& t: mesh.triangles) {
         for (std::size_t c = 0; c < 3; ++c)
-            ++edges[edge_key(t[c], t[(c + 1) % 3])];
+            ++edges[xmesh::mesh::edge_key(t[c], t[(c + 1) % 3])];
     }
     return edges;
 }
@@ -109,7 +105,7 @@ _nodiscard std::vector<std::vector<std::uint32_t>> xmesh::mesh::boundary_loops(c
     // In the order of the triangles: the same loops every time
     for (const xmesh::mesh::Triangle& t: mesh.triangles) {
         for (std::size_t c = 0; c < 3; ++c)
-            if (!edges.contains(edge_key(t[(c + 1) % 3], t[c]))) next.emplace(t[c], t[(c + 1) % 3]);
+            if (!edges.contains(xmesh::mesh::edge_key(t[(c + 1) % 3], t[c]))) next.emplace(t[c], t[(c + 1) % 3]);
     }
     while (!next.empty()) {
         std::vector<std::uint32_t> loop = {next.begin()->first};
@@ -149,7 +145,7 @@ _nodiscard xmesh::mesh::Health xmesh::mesh::inspect(const xmesh::mesh::Mesh& mes
     for (const auto &[key, uses]: edges) {
         const std::uint32_t from = static_cast<std::uint32_t>(key >> 32);
         const std::uint32_t to = static_cast<std::uint32_t>(key);
-        const std::unordered_map<std::uint64_t, std::uint32_t>::const_iterator back = edges.find(edge_key(to, from));
+        const std::unordered_map<std::uint64_t, std::uint32_t>::const_iterator back = edges.find(xmesh::mesh::edge_key(to, from));
 
         if (back == edges.end()) {
             if (uses == 1) ++health.boundary;

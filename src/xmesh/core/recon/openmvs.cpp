@@ -71,7 +71,7 @@ _nodiscard std::vector<xmesh::recon::Step> OpenMvs::plan(const xmesh::recon::Wor
     return steps;
 }
 
-_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_openmvs(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT
+_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_openmvs(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT (the class is private to this file)
 {
     return std::make_unique<OpenMvs>(tools);
 }

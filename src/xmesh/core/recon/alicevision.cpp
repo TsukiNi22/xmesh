@@ -49,7 +49,7 @@ _nodiscard std::vector<xmesh::recon::Step> AliceVision::plan(const xmesh::recon:
         this->result(space), {output}, {}}};
 }
 
-_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_alicevision(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT
+_nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_alicevision(const xmesh::recon::Toolbox& tools) // xstyle: ignore CPP-SINGLE-STATEMENT (the class is private to this file)
 {
     return std::make_unique<AliceVision>(tools);
 }

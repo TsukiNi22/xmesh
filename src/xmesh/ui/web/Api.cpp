@@ -109,7 +109,7 @@ _nodiscard x::net::Response xmesh::ui::Api::list_(void) const
     return x::net::Response::json(all);
 }
 
-_nodiscard x::net::Response xmesh::ui::Api::show_(const x::net::Request& request) const // xstyle: ignore CPP-SINGLE-STATEMENT (summary kept out of the header)
+_nodiscard x::net::Response xmesh::ui::Api::show_(const x::net::Request& request) const // xstyle: ignore CPP-SINGLE-STATEMENT (would need the summary header in Api.hpp)
 {
     return x::net::Response::json(xmesh::project::summary_json(xmesh::project::summarize(this->project_(request), false)));
 }

@@ -35,6 +35,11 @@ static constexpr double SEARCH = 0.25;
 static constexpr double CLOSE = 0.02;
 static constexpr double CUT = 0.05;
 
+static bool has_texture(const xmesh::mesh::Mesh& mesh, const std::string& name)
+{
+    return std::any_of(mesh.textures.begin(), mesh.textures.end(), [&name](const xmesh::mesh::Texture& t) {return t.name == name;});
+}
+
 // About `count` points, spread over the list
 static std::vector<xmesh::geometry::Vec3> samples(const std::vector<xmesh::geometry::Vec3>& points, const std::size_t count)
 {
@@ -211,7 +216,7 @@ std::size_t xmesh::mesh::merge_pass(xmesh::mesh::Mesh& target, const xmesh::mesh
     }
 
     // Distance to the triangles of the nearest point: a large flat triangle has no point close to its middle
-    const auto covered = [&](const xmesh::geometry::Vec3& p) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+    const auto covered = [&](const xmesh::geometry::Vec3& p) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
         const std::optional<xmesh::geometry::Nearest> found = tree.nearest(p);
 
         if (!found) return false;
@@ -227,11 +232,7 @@ std::size_t xmesh::mesh::merge_pass(xmesh::mesh::Mesh& target, const xmesh::mesh
 
     // Textures of both passes keep a file name of their own
     for (xmesh::mesh::Texture& texture: added.textures) {
-        const auto taken = [&target](const std::string& name) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-            return std::any_of(target.textures.begin(), target.textures.end(), [&name](const xmesh::mesh::Texture& t) {return t.name == name;});
-        };
-
-        while (taken(texture.name)) texture.name = "pass_" + texture.name;
+        while (has_texture(target, texture.name)) texture.name = "pass_" + texture.name;
     }
     if (!added.triangles.empty()) {
         std::vector<bool> keep(added.triangles.size());

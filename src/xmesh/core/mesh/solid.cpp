@@ -83,6 +83,12 @@ static std::vector<bool> walls(const xmesh::mesh::Mesh& mesh, const Grid& grid)
     return wall;
 }
 
+// Where the parabolas of the points q and p of a line meet
+static double crossing_at(const std::vector<double>& f, const std::size_t q, const std::size_t p)
+{
+    return ((f[q] + static_cast<double>(q * q)) - (f[p] + static_cast<double>(p * p))) / (2.0 * (static_cast<double>(q) - static_cast<double>(p)));
+}
+
 // Squared distance in cells to the nearest source, one axis after the other (Felzenszwalb and Huttenlocher)
 static std::vector<float> distances(const std::vector<bool>& sources, const Grid& grid)
 {
@@ -102,9 +108,6 @@ static std::vector<float> distances(const std::vector<bool>& sources, const Grid
         for (std::size_t a = 0; a < grid.size[u]; ++a) {
             for (std::size_t b = 0; b < grid.size[v]; ++b) {
                 const std::size_t base = a * step[u] + b * step[v];
-                const auto cross_at = [&f](const std::size_t q, const std::size_t p) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-                    return ((f[q] + static_cast<double>(q * q)) - (f[p] + static_cast<double>(p * p))) / (2.0 * (static_cast<double>(q) - static_cast<double>(p)));
-                };
                 std::size_t k = 0;
 
                 for (std::size_t q = 0; q < n; ++q)
@@ -113,9 +116,9 @@ static std::vector<float> distances(const std::vector<bool>& sources, const Grid
                 from[0] = -FAR * 2;
                 from[1] = FAR * 2;
                 for (std::size_t q = 1; q < n; ++q) {
-                    double s = cross_at(q, apex[k]);
+                    double s = crossing_at(f, q, apex[k]);
 
-                    while (k > 0 && s <= from[k]) s = cross_at(q, apex[--k]);
+                    while (k > 0 && s <= from[k]) s = crossing_at(f, q, apex[--k]);
                     ++k;
                     apex[k] = q;
                     from[k] = s;
@@ -147,7 +150,7 @@ static std::vector<bool> flood(const std::vector<float>& walled, const double ra
         const std::size_t at = todo.back();
         const std::array<std::size_t, 3> place = {at % size[0], at / size[0] % size[1], at / (size[0] * size[1])};
         const std::array<std::size_t, 3> step = {1, size[0], size[0] * size[1]};
-        const auto visit = [&outside, &todo, &walled, radius](const std::size_t next) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+        const auto visit = [&outside, &todo, &walled, radius](const std::size_t next) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
             if (outside[next] || walled[next] <= radius * radius) return;
             outside[next] = true;
             todo.push_back(next);
@@ -183,7 +186,7 @@ static xmesh::mesh::Mesh contour(const std::vector<float>& field, const Grid& gr
                 for (std::size_t c = 0; c < 8; ++c)
                     place[c] = grid.point(x + (c & 1), y + ((c >> 1) & 1), z + ((c >> 2) & 1));
 
-                const auto crossing = [&](const std::size_t a, const std::size_t b) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+                const auto crossing = [&](const std::size_t a, const std::size_t b) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
                     const std::uint64_t key = (static_cast<std::uint64_t>(std::min(at[a], at[b])) << 32) | std::max(at[a], at[b]);
                     const auto [found, added] = points.try_emplace(key, static_cast<std::uint32_t>(mesh.positions.size()));
 

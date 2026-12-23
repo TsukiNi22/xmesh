@@ -74,6 +74,8 @@ void check_mesh(const xmesh::mesh::Mesh& mesh);
 _nodiscard xmesh::mesh::Bounds bounds(const xmesh::mesh::Mesh& mesh);
 // Moves every point; a mirrored result is never produced (the rotation is proper)
 void transform(xmesh::mesh::Mesh& mesh, const xmesh::geometry::Similarity& similarity);
+// A directed edge in one number
+_nodiscard inline std::uint64_t edge_key(const std::uint32_t from, const std::uint32_t to) {return (static_cast<std::uint64_t>(from) << 32) | to;};
 // Unit normal of each position, weighted by the area of its triangles
 _nodiscard std::vector<xmesh::geometry::Vec3> vertex_normals(const xmesh::mesh::Mesh& mesh);
 // Removes the positions no triangle uses (a point cloud is left as it is)

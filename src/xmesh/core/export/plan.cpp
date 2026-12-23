@@ -36,6 +36,7 @@ static constexpr double MARGIN = 18.0;
 static constexpr double FOOTER = 16.0;
 static constexpr double BAR = 50.0; // most length of the scale bar
 static constexpr double TEXT = 3.2;
+static constexpr double POINT = 72.0 / 25.4; // PDF units in one millimetre
 // Walls this long get their length written, metres
 static constexpr double LABELLED = 1.0;
 static constexpr std::array<double, 10> SCALES = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
@@ -80,7 +81,7 @@ static Page layout(const xmesh::mesh::FloorPlan& plan)
     }
 
     const xmesh::mesh::Point2 origin = {MARGIN + (room_x - width * factor) / 2, MARGIN + (room_y - depth * factor) / 2};
-    const auto placed = [&](const xmesh::mesh::Point2& p) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+    const auto placed = [&](const xmesh::mesh::Point2& p) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
         return xmesh::mesh::Point2{origin.x + (p.x - plan.low.x) * factor, origin.y + (p.y - plan.low.y) * factor};
     };
 
@@ -167,32 +168,28 @@ _nodiscard std::string xmesh::io::write_plan_svg(const xmesh::mesh::FloorPlan& p
 _nodiscard std::string xmesh::io::write_plan_pdf(const xmesh::mesh::FloorPlan& plan)
 {
     const Page page = layout(plan);
-    const double point = 72.0 / 25.4; // PDF units in one millimetre
-    const double size = TEXT * point;
+    const double size = TEXT * POINT;
     std::string drawing = "1 j 1 J\n";
 
-    // The y of a PDF goes up
-    const auto x = [point](const double value) {return value * point;}; // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-    const auto y = [point, &page](const double value) {return (page.height - value) * point;}; // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-
+    // The y of a PDF goes up: page.height - y
     for (const Stroke& stroke: page.strokes) {
-        drawing += std::format("{:.2f} w\n", (stroke.wall ? 0.7 : 0.25) * point);
+        drawing += std::format("{:.2f} w\n", (stroke.wall ? 0.7 : 0.25) * POINT);
         for (std::size_t i = 0; i < stroke.points.size(); ++i)
-            drawing += std::format("{:.2f} {:.2f} {}\n", x(stroke.points[i].x), y(stroke.points[i].y), i == 0 ? "m" : "l");
+            drawing += std::format("{:.2f} {:.2f} {}\n", stroke.points[i].x * POINT, (page.height - stroke.points[i].y) * POINT, i == 0 ? "m" : "l");
         drawing += "S\n";
     }
     for (const Label& label: page.labels) {
         // Helvetica is not embedded: half of the size per character is close enough to centre figures
         const double half = static_cast<double>(label.text.size()) * size * 0.25;
 
-        drawing += std::format("BT /F1 {:.2f} Tf {:.2f} {:.2f} Td ({}) Tj ET\n", size, x(label.at.x) - half, y(label.at.y), label.text);
+        drawing += std::format("BT /F1 {:.2f} Tf {:.2f} {:.2f} Td ({}) Tj ET\n", size, label.at.x * POINT - half, (page.height - label.at.y) * POINT, label.text);
     }
 
     const std::array<std::string, 5> objects = {
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         std::format("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2f} {:.2f}] /Contents 4 0 R "
-            "/Resources << /Font << /F1 5 0 R >> >> >>", x(page.width), x(page.height)),
+            "/Resources << /Font << /F1 5 0 R >> >> >>", page.width * POINT, page.height * POINT),
         std::format("<< /Length {} >>\nstream\n{}endstream", drawing.size(), drawing),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     };

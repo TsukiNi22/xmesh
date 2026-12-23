@@ -26,6 +26,11 @@ File Description:
 #include <array>
 #include <set>
 
+[[noreturn]] static void fail(const utils::exception::InternalCode code, const std::string& why)
+{
+    throw utils::exception::ErrorException(code, why);
+}
+
 namespace {
 
 constexpr std::uint32_t LOCAL = 0x04034b50;
@@ -33,11 +38,6 @@ constexpr std::uint32_t CENTRAL = 0x02014b50;
 constexpr std::uint32_t END = 0x06054b50;
 constexpr std::uint64_t LIMIT = 0xFFFFFFFEULL;
 constexpr std::size_t BLOCK = 1 << 16;
-
-[[noreturn]] void fail(const utils::exception::InternalCode code, const std::string& why) // xstyle: ignore CPP-SINGLE-STATEMENT (helper of this file)
-{
-    throw utils::exception::ErrorException(code, why);
-}
 
 std::array<std::uint32_t, 256> make_table(void)
 {

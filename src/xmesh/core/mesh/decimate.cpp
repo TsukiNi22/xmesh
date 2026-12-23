@@ -142,27 +142,32 @@ static bool allowed(const Net& net, const std::uint32_t from, const std::uint32_
     return true;
 }
 
+static const xmesh::mesh::Uv& corner_uv(const xmesh::mesh::Mesh& mesh, const std::uint32_t triangle, const std::uint32_t point)
+{
+    return mesh.uvs[triangle * 3 + corner_of(mesh.triangles[triangle], point)];
+}
+
+// 0: all of the first texture
+static std::uint32_t material_of(const xmesh::mesh::Mesh& mesh, const std::uint32_t triangle)
+{
+    return mesh.materials.empty() ? 0u : mesh.materials[triangle];
+}
+
 // Texture coordinates of the moved corners, taken from the triangle of the edge on the same side of a seam.
 // false: a triangle has no such neighbour, the collapse would tear the texture
 static bool seam_uvs(const Net& net, const std::uint32_t from, const std::uint32_t onto, const std::vector<std::uint32_t>& shared,
     const std::vector<std::uint32_t>& moved, std::vector<xmesh::mesh::Uv>& result)
 {
     const xmesh::mesh::Mesh& mesh = net.mesh;
-    const auto uv = [&mesh](const std::uint32_t triangle, const std::uint32_t point) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-        return mesh.uvs[triangle * 3 + corner_of(mesh.triangles[triangle], point)];
-    };
-    const auto material = [&mesh](const std::uint32_t triangle) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
-        return mesh.materials.empty() ? 0u : mesh.materials[triangle];
-    };
 
     for (const std::uint32_t i: moved) {
         bool found = false;
         xmesh::mesh::Uv target{};
 
         for (const std::uint32_t side: shared) {
-            if (material(side) != material(i) || uv(side, from) != uv(i, from)) continue;
-            if (found && uv(side, onto) != target) return false;
-            target = uv(side, onto);
+            if (material_of(mesh, side) != material_of(mesh, i) || corner_uv(mesh, side, from) != corner_uv(mesh, i, from)) continue;
+            if (found && corner_uv(mesh, side, onto) != target) return false;
+            target = corner_uv(mesh, side, onto);
             found = true;
         }
         if (!found) return false;
@@ -214,11 +219,10 @@ static void collapse(Net& net, const std::uint32_t from, const std::uint32_t ont
 static void prepare(Net& net)
 {
     std::unordered_set<std::uint64_t> edges;
-    const auto key = [](const std::uint32_t a, const std::uint32_t b) {return (static_cast<std::uint64_t>(a) << 32) | b;}; // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
 
     for (const xmesh::mesh::Triangle& t: net.mesh.triangles) {
         for (std::size_t c = 0; c < 3; ++c)
-            edges.insert(key(t[c], t[(c + 1) % 3]));
+            edges.insert(xmesh::mesh::edge_key(t[c], t[(c + 1) % 3]));
     }
     for (std::size_t i = 0; i < net.mesh.triangles.size(); ++i) {
         const xmesh::mesh::Triangle& t = net.mesh.triangles[i];
@@ -232,7 +236,7 @@ static void prepare(Net& net)
 
             net.around[a].push_back(static_cast<std::uint32_t>(i));
             net.quadrics[a].plane(normal, -dot(normal, net.mesh.positions[a]), area);
-            if (edges.contains(key(b, a))) continue;
+            if (edges.contains(xmesh::mesh::edge_key(b, a))) continue;
 
             const xmesh::geometry::Vec3 edge = net.mesh.positions[b] - net.mesh.positions[a];
             const xmesh::geometry::Vec3 wall = normalized(cross(edge, normal));

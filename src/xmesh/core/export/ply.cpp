@@ -27,6 +27,11 @@ File Description:
 #include <cstring>
 #include <cmath>
 
+[[noreturn]] static void malformed(const std::string& why)
+{
+    throw utils::exception::ErrorException(utils::exception::InternalCode::Codec, "PLY: " + why);
+}
+
 namespace {
 
 enum class Type { Int8, Uint8, Int16, Uint16, Int32, Uint32, Float32, Float64 };
@@ -43,11 +48,6 @@ struct Element {
     std::size_t size = 0;
     std::vector<Property> properties;
 };
-
-[[noreturn]] void malformed(const std::string& why) // xstyle: ignore CPP-SINGLE-STATEMENT (helper of this file)
-{
-    throw utils::exception::ErrorException(utils::exception::InternalCode::Codec, "PLY: " + why);
-}
 
 Type type_named(std::string_view name)
 {

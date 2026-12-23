@@ -131,7 +131,7 @@ void xmesh::ui::ModelView::upload_(void)
     const std::vector<xmesh::geometry::Vec3> normals = cloud ? std::vector<xmesh::geometry::Vec3>{} : xmesh::mesh::vertex_normals(mesh);
     std::vector<float> data;
 
-    const auto push = [&](const std::size_t i, const xmesh::mesh::Uv& uv) { // xstyle: ignore CPP-AUTO (lambda: its type cannot be written)
+    const auto push = [&](const std::size_t i, const xmesh::mesh::Uv& uv) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
         const xmesh::geometry::Vec3& p = mesh.positions[i];
         const xmesh::geometry::Vec3 n = cloud ? xmesh::geometry::Vec3{0, 1, 0} : normals[i];
         const xmesh::mesh::Color c = mesh.colored() ? mesh.colors[i] : xmesh::mesh::Color{184, 184, 184};

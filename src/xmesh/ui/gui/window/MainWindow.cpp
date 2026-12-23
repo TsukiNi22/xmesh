@@ -254,7 +254,7 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
         if (summary.built) {
             QGuiApplication::setOverrideCursor(Qt::WaitCursor);
 
-            const auto restore = qScopeGuard([]() {QGuiApplication::restoreOverrideCursor();}); // xstyle: ignore CPP-AUTO (guard of a lambda: its type cannot be written)
+            const QScopeGuard restore([]() {QGuiApplication::restoreOverrideCursor();});
             const xmesh::mesh::Mesh mesh = this->_project->loadModel();
             const std::string vertices = std::to_string(mesh.positions.size());
             const std::string triangles = std::to_string(mesh.triangles.size());

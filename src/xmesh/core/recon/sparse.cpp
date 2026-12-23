@@ -26,6 +26,17 @@ File Description:
 #include <cmath>
 #include <map>
 
+[[noreturn]] static void malformed(const std::string& why)
+{
+    throw utils::exception::ErrorException(utils::exception::InternalCode::Codec, "COLMAP model: " + why);
+}
+
+// The determinant of the 3x3 system
+static double determinant(const xmesh::geometry::Mat3& a)
+{
+    return dot(a.row(0), cross(a.row(1), a.row(2)));
+}
+
 namespace {
 
 struct Camera {
@@ -34,11 +45,6 @@ struct Camera {
     double cx = 0;
     double cy = 0;
 };
-
-[[noreturn]] void malformed(const std::string& why) // xstyle: ignore CPP-SINGLE-STATEMENT (helper of this file)
-{
-    throw utils::exception::ErrorException(utils::exception::InternalCode::Codec, "COLMAP model: " + why);
-}
 
 std::ifstream open(const std::filesystem::path& file)
 {
@@ -77,12 +83,6 @@ std::map<std::uint32_t, Camera> read_cameras(const std::filesystem::path& file)
         cameras[id] = camera;
     }
     return cameras;
-}
-
-// The determinant of the 3x3 system
-double determinant(const xmesh::geometry::Mat3& a) // xstyle: ignore CPP-SINGLE-STATEMENT (helper of this file)
-{
-    return dot(a.row(0), cross(a.row(1), a.row(2)));
 }
 
 } // namespace
