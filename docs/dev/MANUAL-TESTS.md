@@ -30,3 +30,13 @@ What no unit test covers. None was done yet.
 - Deny the camera permission
 - Pair by QR code, send the capture, cut the Wi-Fi during the upload, send again
 - Save a model to the downloads of the phone
+
+## Room walk (ARCore)
+- Phone with ARCore: the "ARCore" button shows on an empty room capture; photos are taken while walking, none while standing still or turning fast
+- Phone without it, or install refused: the message, and the photo mode still works
+- Build the capture: scale `poses`, a known wall within a few cm of the tape
+- Leave with back: keep, delete or continue
+
+## Measures
+- Window and web viewer: points around a table top (length, perimeter, area), one above it (height, volume), "Whole model" on an open and on a closed model
+- Compare three measures with a tape and write the gap down

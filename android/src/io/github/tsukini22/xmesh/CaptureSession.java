@@ -6,7 +6,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 final class CaptureSession {
 	static final int MAX_PHOTOS = 600;
@@ -14,7 +16,8 @@ final class CaptureSession {
 	private final CaptureStore _store;
 	private final String _name;
 	private final File _folder;
-	private int _count;
+	private volatile int _count;
+	private final Map<String, float[]> _poses = new LinkedHashMap<>(); // of the photos of this walk
 
 	// A folder left by a stopped application is taken back, not lost
 	CaptureSession(CaptureStore store) {
@@ -40,13 +43,27 @@ final class CaptureSession {
 	// The number of the next photo, taken at once: two writes never share one
 	int reserve() {return ++this._count;}
 
-	void write(int number, byte[] jpeg) throws IOException {
+	File write(int number, byte[] jpeg) throws IOException {
 		File images = new File(this._folder, "images");
 
 		if (!images.isDirectory() && !images.mkdirs()) throw new IOException("folder not made");
-		try (FileOutputStream out = new FileOutputStream(new File(images, String.format(Locale.ROOT, "%04d.jpg", number)))) {
+
+		File photo = new File(images, photo(number));
+
+		try (FileOutputStream out = new FileOutputStream(photo)) {
 			out.write(jpeg);
 		}
+		return photo;
+	}
+
+	private static String photo(int number) {
+		return String.format(Locale.ROOT, "%04d.jpg", number);
+	}
+
+	// Where the phone was for that photo (ARCore). The positions of one walk only: a file left by an earlier one is replaced
+	void pose(int number, float[] position) throws IOException {
+		this._poses.put(photo(number), position.clone());
+		XcapWriter.write(new File(this._folder, "poses.json"), XcapWriter.poses(this._poses));
 	}
 
 	// The scene without the object (turntable), one a capture: the last one taken

@@ -28,7 +28,7 @@ _nodiscard const std::vector<std::string>& xmesh::app::command_names(void)
 {
     static const std::vector<std::string> names = {
         "new", "import", "capture", "cameras", "build", "scale", "export", "list", "show", "delete", "marker", "view",
-        "serve", "send", "jobs", "devices", "masks", "clean", "merge",
+        "serve", "send", "jobs", "devices", "masks", "clean", "merge", "measure",
     };
 
     return names;
@@ -56,8 +56,9 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
         {"address", "ip", "serve: address listened on (default: every interface)"},
         {"background", "photo", "masks: photo of the scene without the object, taken from the same place"},
         {"crop", "box", "clean: keep what is inside 'x,y,z:x,y,z' (two opposite corners)"},
-        {"points", "points", "merge: 3 or more places of the added pass, 'x,y,z;...', when the fit fails"},
+        {"points", "points", "merge: 3 or more places of the added pass, when the fit fails; measure: the points, 'x,y,z;...'"},
         {"onto", "points", "merge: the same places on the model of the project, in the same order"},
+        {"height", "point", "measure: a point 'x,y,z' above the outline, for a height and a volume"},
     };
 
     parser.setDefaultUsage();
@@ -141,6 +142,7 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "crop") options.crop = value;
         else if (id == "points") options.points = value;
         else if (id == "onto") options.onto = value;
+        else if (id == "height") options.height = value;
         else if (id == "faces") options.faces = std::stoull(value);
         else if (id == "floor") options.floor = true;
         else if (id == "pieces") options.pieces = true;

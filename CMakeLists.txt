@@ -3,7 +3,7 @@ set(TARGET xmesh)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
+project(${TARGET} VERSION 1.0.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -112,6 +112,7 @@ set(SRC_SHARED
     src/xmesh/core/mesh/decimate.cpp
     src/xmesh/core/mesh/solid.cpp
     src/xmesh/core/mesh/merge.cpp
+    src/xmesh/core/mesh/measure.cpp
 
     ## Core (sub-part: export)
     src/xmesh/core/export/files.cpp
@@ -193,6 +194,7 @@ if(XMESH_WITH_GUI)
         src/xmesh/ui/gui/window/MainWindow.cpp
         src/xmesh/ui/gui/window/tasks.cpp
         src/xmesh/ui/gui/window/scale.cpp
+        src/xmesh/ui/gui/window/measure.cpp
         src/xmesh/ui/gui/window/files.cpp
         src/xmesh/ui/gui/window/edit.cpp
     )

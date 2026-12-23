@@ -61,6 +61,20 @@
                             </div>
                         </section>
                         <section class="card">
+                            <div class="card-head"><h2 data-i18n="measure">Measure</h2></div>
+                            <div class="card-body stack">
+                                <p class="muted" data-i18n="measure.hint"></p>
+                                <div class="row">
+                                    <button type="button" class="btn" id="measuring" data-i18n="measure.start" aria-pressed="false">Measure points</button>
+                                    <button type="button" class="btn" id="heightNext" data-i18n="measure.height.pick" aria-pressed="false">Next point is the height</button>
+                                    <button type="button" class="btn ghost" id="undo" data-i18n="measure.undo">Remove the last point</button>
+                                </div>
+                                <dl id="measured"></dl>
+                                <p class="note warn" id="measureUnscaled" data-i18n="unscaled.warn" hidden></p>
+                                <div class="row"><button type="button" class="btn" id="whole" data-i18n="measure.whole">Whole model</button></div>
+                            </div>
+                        </section>
+                        <section class="card">
                             <div class="card-head"><h2 data-i18n="export">Export</h2></div>
                             <div class="card-body stack">
                                 <label class="field"><span data-i18n="format">Format</span><select class="select" id="format"><option value="glb">GLB</option><option value="obj">OBJ</option><option value="ply">PLY</option><option value="stl">STL</option></select></label>

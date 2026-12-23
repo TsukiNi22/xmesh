@@ -47,11 +47,12 @@ struct Options {
     std::string reference;
     std::string corners;
     std::string device;
-    /* masks, clean, merge */
+    /* masks, clean, merge, measure */
     std::string background; // photo of the scene without the object
     std::string crop; // "x,y,z:x,y,z"
-    std::string points; // of the merged pass
+    std::string points; // merge: of the added pass, measure: the measured ones
     std::string onto; // the same places on the project
+    std::string height; // measure: a point above the outline
     std::size_t faces = 0; // 0 = as it is
     bool floor = false;
     bool pieces = false;

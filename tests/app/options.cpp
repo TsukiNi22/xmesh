@@ -76,3 +76,11 @@ TEST(Options, TheStepsOfACleanup) {
     EXPECT_EQ(read({"merge", "cup", "cup2"}).command, "merge");
     EXPECT_EQ(read({"masks", "cup", "--background", "empty.jpg"}).background, "empty.jpg");
 }
+
+TEST(Options, ThePointsOfAMeasure) {
+    const xmesh::app::Options options = read({"measure", "room", "--points", "0,0,0;1,0,0;1,0,1", "--height", "0,2,0"});
+
+    EXPECT_EQ(options.command, "measure");
+    EXPECT_EQ(options.points, "0,0,0;1,0,0;1,0,1");
+    EXPECT_EQ(options.height, "0,2,0");
+}

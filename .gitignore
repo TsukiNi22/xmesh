@@ -26,6 +26,7 @@ _CPack_Packages/
 ## Android
 /android/build/
 /android/release.jks
+/android/libs/
 
 ## Bundles
 /dist/

@@ -87,6 +87,23 @@ static constexpr std::array TEXTS = {
     Entry{"scale.save", "Save marker sheet", "Enregistrer le marqueur"},
     Entry{"scale.done", "Scale applied", "Échelle appliquée"},
 
+    Entry{"measure.title", "Measure", "Mesurer"},
+    Entry{"measure.hint", "Click points in order around a surface: length, perimeter, area. One more above it: height and volume. "
+        "Not a surveying tool: check what matters with a tape",
+        "Cliquez des points en faisant le tour d'une surface : longueur, périmètre, aire. Un de plus au-dessus : hauteur et volume. "
+        "Ce n'est pas un instrument de métrologie : vérifiez au mètre ce qui compte"},
+    Entry{"measure.start", "Measure points", "Mesurer des points"},
+    Entry{"measure.height.pick", "Next point is the height", "Le prochain point est la hauteur"},
+    Entry{"measure.undo", "Remove the last point", "Retirer le dernier point"},
+    Entry{"measure.whole", "Whole model", "Modèle entier"},
+    Entry{"measure.open", "Open model: no volume (\"Solid for printing\" closes it)", "Modèle ouvert : pas de volume (« Solide imprimable » le ferme)"},
+    Entry{"figure.length", "Length", "Longueur"},
+    Entry{"figure.perimeter", "Perimeter", "Périmètre"},
+    Entry{"figure.area", "Area", "Aire"},
+    Entry{"figure.height", "Height", "Hauteur"},
+    Entry{"figure.volume", "Volume", "Volume"},
+    Entry{"figure.surface", "Surface of the model", "Surface du modèle"},
+
     Entry{"capture.background", "Photo without the object", "Photo sans l'objet"},
     Entry{"capture.background.done", "Object cut out of the photos", "Objet détouré sur les photos"},
     Entry{"facts.edited", "Edited", "Modifié"},

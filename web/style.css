@@ -10,3 +10,9 @@
 ul.plain { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--gap-s); }
 ul.plain:empty { display: none; }
 ul.plain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); }
+#measured { display: grid; grid-template-columns: auto 1fr; gap: var(--gap-s); margin: 0; }
+#measured:empty { display: none; }
+#measured dt { color: var(--muted); }
+#measured dd { margin: 0; }
+#measured dd:nth-child(odd) { grid-column: 1 / -1; } /* a note, without a name before it */
+#measuring[aria-pressed="true"], #heightNext[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }

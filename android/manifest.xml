@@ -1,3 +1,9 @@
+        <!-- ARCore is optional: without it the photo mode stays. Its own declarations come with its archive (AARS) -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <activity
+            android:name="io.github.tsukini22.xmesh.PlaceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
         <!-- A second icon: scanning needs no computer -->
         <activity
             android:name="io.github.tsukini22.xmesh.CaptureActivity"

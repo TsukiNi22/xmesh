@@ -7,6 +7,8 @@ Turns photos or a phone walk-through into a 3D file at real scale.
 
 ## Features
 - **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
+- **Rooms:** walk with an ARCore phone, the model comes out at real scale
+- **Measures:** lengths, areas and volumes on the model, indications rather than surveying
 - **Turntable:** masks of a turning object, merge of a second pass (object laid another way)
 - **Cleanup:** floor, loose pieces, holes, decimation, watertight solid to print
 - **Compute link:** send a scan to a stronger machine, fetch the model and its log back
@@ -24,6 +26,7 @@ xmesh build cube --quality normal
 xmesh scale cube --marker 40            # side of the printed markers, in mm
 xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
+xmesh measure cube                      # surface and volume, --points for picked places
 xmesh view cube --web
 ```
 
@@ -46,7 +49,14 @@ xmesh send cube node --code K7F-29Q-XM4 # on yours: upload, follow, fetch cube.g
 xmesh jobs node                         # later: list, get, cancel or remove the jobs
 ```
 
-The Android app is built on the shell of [libx](https://github.com/TsukiNi22/libx) from [`android/app.conf`](android/app.conf).
+The Android app is built on the shell of [libx](https://github.com/TsukiNi22/libx) from [`android/app.conf`](android/app.conf):
+
+```bash
+android/fetch_arcore.sh                 # once: the ARCore library, from Google
+build_apk.sh android/app.conf           # script of the libx shell
+```
+
+The room walk uses [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core), under Google's terms and privacy policy. Without it, the photo modes work the same.
 
 `xmesh --help` lists every command, `xmesh --doctor` checks the programs it needs: COLMAP, OpenMVS or AliceVision, FFmpeg.
 

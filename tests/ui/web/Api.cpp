@@ -86,3 +86,16 @@ TEST_F(ApiTest, ScaleFromAMeasure) {
     EXPECT_EQ(xmesh::project::open_project(this->_root.path(), "cup").estimate().source, xmesh::scale::Source::Distance);
     EXPECT_EQ(this->send_("POST", "/api/scale", "name=cup", "not json").status, 400);
 }
+
+TEST_F(ApiTest, MeasuresPointsAndTheModel) {
+    EXPECT_EQ(this->send_("GET", "/api/measure", "name=cup").status, 404);
+
+    const x::net::Response points = this->send_("POST", "/api/measure", "name=cup", R"({"points":[[0,0,0],[1,0,0],[1,0,1]]})");
+
+    EXPECT_EQ(points.status, 200);
+    EXPECT_NE(points.body.find("\"area\""), std::string::npos);
+    EXPECT_EQ(this->send_("POST", "/api/measure", "name=cup", R"({"points":[[0,0,0]]})").status, 400);
+
+    this->build_();
+    EXPECT_NE(this->send_("GET", "/api/measure", "name=cup").body.find("\"surface\""), std::string::npos);
+}

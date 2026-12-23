@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/project/edit.hpp"
+#include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/core/capture/zip.hpp"
 #include "xmesh/core/scale/scale.hpp"
 #include "x/app/paths/files.hpp"
@@ -130,6 +131,33 @@ _nodiscard x::net::Response xmesh::ui::Api::scale_(const x::net::Request& reques
         return failure(400, "nothing to scale with");
     }
     return x::net::Response::json(xmesh::project::summary_json(xmesh::project::summarize(project, false)));
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::measure_(const x::net::Request& request) const
+{
+    const xmesh::project::Project project = this->project_(request);
+    const bool scaled = project.estimate().source != xmesh::scale::Source::None;
+
+    if (request.method != "POST") {
+        if (!project.hasModel()) return failure(404, "not built yet");
+
+        const xmesh::mesh::Figures figures = xmesh::mesh::figures(project.loadModel());
+
+        return x::net::Response::json({{"scaled", scaled}, {"open", !figures.volume}, {"lines", xmesh::mesh::figure_lines(figures, scaled)}});
+    }
+
+    const x::app::Value body = x::app::Value::parse(request.body, nullptr, false);
+    std::vector<xmesh::geometry::Vec3> points;
+    std::optional<xmesh::geometry::Vec3> height;
+
+    if (!body.is_object() || !body.contains("points") || !body["points"].is_array()) return failure(400, "{points: [[x, y, z]...]} is needed");
+    for (const x::app::Value& point: body["points"])
+        points.push_back(point_of(point));
+    if (body.contains("height") && !body["height"].is_null()) height = point_of(body["height"]);
+
+    const std::vector<xmesh::mesh::Line> lines = xmesh::mesh::measure_lines(xmesh::mesh::measure(points, height), scaled);
+
+    return x::net::Response::json({{"scaled", scaled}, {"lines", lines}});
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::export_(const x::net::Request& request) const
@@ -253,6 +281,7 @@ _nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& reques
     if (get && request.path == "/api/build") return this->state_();
     if (post && request.path == "/api/build") return this->build_(request);
     if (post && request.path == "/api/scale") return this->scale_(request);
+    if ((get || post) && request.path == "/api/measure") return this->measure_(request);
     if (post && request.path == "/api/clean") return this->clean_(request);
     if (post && request.path == "/api/merge") return this->merge_(request);
     if (post && request.path == "/api/revert") return this->revert_(request);

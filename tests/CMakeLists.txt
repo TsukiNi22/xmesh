@@ -46,6 +46,7 @@ set(SRC
     core/mesh/decimate.cpp
     core/mesh/solid.cpp
     core/mesh/merge.cpp
+    core/mesh/measure.cpp
 
     ## Core (sub-part: export)
     core/export/formats.cpp

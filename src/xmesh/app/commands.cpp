@@ -26,6 +26,7 @@ File Description:
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/recon/engines.hpp"
 #include "xmesh/core/vision/vision.hpp"
+#include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/platform/camera.hpp"
 #include "xmesh/app/commands.hpp"
 #include "x/app/paths/files.hpp"
@@ -221,6 +222,45 @@ static int command_show(const xmesh::app::Options& options, const xmesh::project
     return OK;
 }
 
+static int command_measure(const xmesh::app::Options& options, const xmesh::project::Context& context)
+{
+    const std::string usage = "measure <name> [--points 'x,y,z;...' [--height x,y,z]] [--json]";
+    const xmesh::project::Project project = opened(options, context, usage);
+    const bool scaled = project.estimate().source != xmesh::scale::Source::None;
+    std::vector<xmesh::mesh::Line> lines;
+    x::app::Value value;
+    bool open = false;
+
+    if (options.points.empty() && !options.height.empty())
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "usage: xmesh " + usage);
+    if (options.points.empty()) {
+        const xmesh::mesh::Figures figures = xmesh::mesh::figures(project.loadModel());
+
+        lines = xmesh::mesh::figure_lines(figures, scaled);
+        value = xmesh::mesh::figures_json(figures, scaled);
+        open = !figures.volume;
+    } else {
+        std::optional<xmesh::geometry::Vec3> height;
+
+        if (!options.height.empty()) height = xmesh::app::parse_point(options.height);
+
+        const xmesh::mesh::Measure measure = xmesh::mesh::measure(xmesh::app::parse_points(options.points), height);
+
+        lines = xmesh::mesh::measure_lines(measure, scaled);
+        value = xmesh::mesh::measure_json(measure, scaled);
+    }
+
+    if (!scaled) std::cerr << "warning: the model is unscaled, its sizes mean nothing (see xmesh scale)" << std::endl;
+    if (options.common.json) {
+        std::cout << value.dump(2) << std::endl;
+        return OK;
+    }
+    for (const auto &[name, text]: lines)
+        std::cout << name << ": " << text << std::endl;
+    if (open) std::cout << "volume: none, the model is open (xmesh clean --solid closes it)" << std::endl;
+    return OK;
+}
+
 static int command_delete(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
     const std::string& name = target(options, 0, "delete <name> [--yes]");
@@ -286,6 +326,7 @@ _nodiscard int xmesh::app::execute(const xmesh::app::Options& options, xmesh::pr
     if (command == "list") return command_list(options, context);
     if (command == "show") return command_show(options, context);
     if (command == "delete") return command_delete(options, context);
+    if (command == "measure") return command_measure(options, context);
     if (command == "marker") return command_marker(options);
     if (command == "serve") return xmesh::app::command_serve(options, context);
     if (command == "send") return xmesh::app::command_send(options, context);

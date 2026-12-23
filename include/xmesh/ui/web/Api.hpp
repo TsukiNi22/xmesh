@@ -55,6 +55,7 @@ class Api {
         _nodiscard x::net::Response show_(const x::net::Request& request) const;
         _nodiscard x::net::Response model_(const x::net::Request& request) const;
         _nodiscard x::net::Response scale_(const x::net::Request& request);
+        _nodiscard x::net::Response measure_(const x::net::Request& request) const; // of points (POST) or of the model
         _nodiscard x::net::Response export_(const x::net::Request& request) const;
         _nodiscard x::net::Response build_(const x::net::Request& request);
         _nodiscard x::net::Response clean_(const x::net::Request& request);

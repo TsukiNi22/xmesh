@@ -46,6 +46,19 @@
         "scale.apply": { en: "Apply the scale", fr: "Appliquer l'échelle" },
         "scale.clear": { en: "Clear the points", fr: "Effacer les points" },
         "scale.done": { en: "Scale applied", fr: "Échelle appliquée" },
+        "measure": { en: "Measure", fr: "Mesurer" },
+        "measure.hint": { en: "Click points of the model, in order around the surface: length, perimeter and area. One more point above it gives a height and a volume. Not a surveying tool: check what matters with a tape.", fr: "Cliquez des points du modèle, en faisant le tour de la surface : longueur, périmètre et aire. Un point de plus au-dessus donne une hauteur et un volume. Ce n'est pas un instrument de métrologie : vérifiez au mètre ce qui compte." },
+        "measure.start": { en: "Measure points", fr: "Mesurer des points" },
+        "measure.height.pick": { en: "Next point is the height", fr: "Le prochain point est la hauteur" },
+        "measure.undo": { en: "Remove the last point", fr: "Retirer le dernier point" },
+        "measure.whole": { en: "Whole model", fr: "Modèle entier" },
+        "measure.open": { en: "Open model: no volume (\"Solid for printing\" closes it)", fr: "Modèle ouvert : pas de volume (« Solide imprimable » le ferme)" },
+        "figure.length": { en: "Length", fr: "Longueur" },
+        "figure.perimeter": { en: "Perimeter", fr: "Périmètre" },
+        "figure.area": { en: "Area", fr: "Aire" },
+        "figure.height": { en: "Height", fr: "Hauteur" },
+        "figure.volume": { en: "Volume", fr: "Volume" },
+        "figure.surface": { en: "Surface of the model", fr: "Surface du modèle" },
         "export": { en: "Export", fr: "Exporter" },
         "format": { en: "Format", fr: "Format" },
         "download": { en: "Download", fr: "Télécharger" },
@@ -71,7 +84,8 @@
 
     const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
     const $ = id => document.getElementById(id);
-    const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null };
+    const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null,
+        measuring: false, heightNext: false, height: null };
     let view = null;
 
     /* JSON of the server; an error answer is thrown with its text */
@@ -120,8 +134,10 @@
 
         const lines = state.segments.map(segment => ({ points: [segment.a, segment.b], label: `${segment.shown}` }));
 
-        lines.push({ points: state.points });
-        view.setMarks(lines, state.method === "reference");
+        /* A measured area is shown closed */
+        lines.push({ points: state.measuring && state.points.length >= 3 ? [...state.points, state.points[0]] : state.points });
+        if (state.height) lines.push({ points: [state.height] });
+        view.setMarks(lines, !state.measuring && state.method === "reference");
     }
 
     function drawScale() {
@@ -171,6 +187,48 @@
         drawClean();
     }
 
+    function showFigures(lines, scaled, note) {
+        const items = lines.flatMap(([name, value]) => [x.h("dt", { text: x.i18n.t(`figure.${name}`) }), x.h("dd", { text: value })]);
+
+        if (note) items.push(x.h("dd", { text: note }));
+        $("measured").replaceChildren(...items);
+        $("measureUnscaled").hidden = scaled || lines.length === 0;
+    }
+
+    /* The measure of the picked points, asked to the server */
+    async function measure() {
+        if (!state.current || state.points.length < 2) {
+            showFigures([], true);
+            return;
+        }
+
+        const answer = await post("/api/measure", { points: state.points, height: state.points.length >= 3 ? state.height : null });
+
+        showFigures(answer.lines, answer.scaled);
+    }
+
+    async function whole() {
+        const answer = await api(query("/api/measure"));
+
+        showFigures(answer.lines, answer.scaled, answer.open ? x.i18n.t("measure.open") : "");
+    }
+
+    function measuring(on) {
+        state.measuring = on;
+        state.heightNext = false;
+        $("measuring").setAttribute("aria-pressed", String(on));
+        $("heightNext").setAttribute("aria-pressed", "false");
+        clearPoints();
+    }
+
+    async function undo() {
+        if (!state.measuring) return;
+        if (state.height) state.height = null;
+        else state.points.pop();
+        drawScale();
+        await measure();
+    }
+
     function drawClean() {
         const project = state.current;
         const others = state.projects.filter(other => other.built && other.name !== project.name);
@@ -217,8 +275,7 @@
             return;
         }
         state.build = await post("/api/clean", body);
-        state.points = [];
-        state.segments = [];
+        forget();
         await follow();
     }
 
@@ -229,16 +286,22 @@
 
     async function revert() {
         state.current = await post("/api/revert");
-        state.points = [];
-        state.segments = [];
+        forget();
         drawProject();
         await loadModel(false);
         drawProject();
     }
 
-    function clearPoints() {
+    /* The picked points and what was computed from them: the model is about to change */
+    function forget() {
         state.points = [];
         state.segments = [];
+        state.height = null;
+        showFigures([], true);
+    }
+
+    function clearPoints() {
+        forget();
         if (state.current) drawScale();
     }
 
@@ -263,8 +326,7 @@
 
     async function open(name) {
         state.current = state.projects.find(project => project.name === name && !project.error) || null;
-        state.points = [];
-        state.segments = [];
+        forget();
         drawList();
         if (state.current) state.current = await api(query("/api/project"));
         drawProject();
@@ -319,8 +381,7 @@
         }[state.method]();
 
         state.current = await post("/api/scale", body);
-        state.points = [];
-        state.segments = [];
+        forget();
         x.toast(x.i18n.t("scale.done"), "ok");
         drawProject();
         await loadModel(false);
@@ -328,7 +389,17 @@
     }
 
     function picked(point) {
-        if (!state.current || state.method === "marker") return;
+        if (!state.current) return;
+        if (state.measuring) {
+            if (state.heightNext && state.points.length >= 3) state.height = point;
+            else state.points.push(point);
+            state.heightNext = false;
+            $("heightNext").setAttribute("aria-pressed", "false");
+            drawScale();
+            measure().catch(failed);
+            return;
+        }
+        if (state.method === "marker") return;
 
         const most = state.method === "reference" ? 4 : 2;
 
@@ -342,7 +413,7 @@
 
         $("methods").replaceChildren(x.segmented(choices, state.method, method => {
             state.method = method;
-            clearPoints();
+            measuring(false);
         }, x.i18n.t("scale")));
     }
 
@@ -373,6 +444,14 @@
         $("keep").addEventListener("click", addSegment);
         $("apply").addEventListener("click", () => applyScale().catch(failed));
         $("clear").addEventListener("click", clearPoints);
+        $("measuring").addEventListener("click", () => measuring(!state.measuring));
+        $("heightNext").addEventListener("click", () => {
+            if (!state.measuring) return;
+            state.heightNext = !state.heightNext;
+            $("heightNext").setAttribute("aria-pressed", String(state.heightNext));
+        });
+        $("undo").addEventListener("click", () => undo().catch(failed));
+        $("whole").addEventListener("click", () => whole().catch(failed));
         $("clean").addEventListener("click", () => clean().catch(failed));
         $("merge").addEventListener("click", () => merge().catch(failed));
         $("revert").addEventListener("click", () => revert().catch(failed));

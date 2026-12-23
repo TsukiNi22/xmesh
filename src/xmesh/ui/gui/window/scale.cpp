@@ -49,6 +49,7 @@ _cold QWidget* xmesh::ui::MainWindow::scalePanel_(void)
 
     body->addWidget(x::ui::make_segmented(methods, this->_method, [this](const QString& id) {
         this->_method = id;
+        this->_measuring->setChecked(false);
         this->_points.clear();
         this->_methods->setCurrentIndex(id == "distance" ? 0 : id == "reference" ? 1 : 2);
         this->marks_();
@@ -109,6 +110,14 @@ void xmesh::ui::MainWindow::picked_(const xmesh::geometry::Vec3& point)
 {
     const std::size_t wanted = this->_method == "distance" ? 2 : this->_method == "reference" ? 4 : 0;
 
+    if (this->_measuring->isChecked()) {
+        if (!this->_measure->isEnabled()) return;
+        if (this->_heightNext->isChecked() && this->_points.size() >= 3) this->_heightPoint = point;
+        else this->_points.push_back(point);
+        this->_heightNext->setChecked(false);
+        this->marks_();
+        return;
+    }
     if (wanted == 0 || !this->_scale->isEnabled()) return;
     if (this->_points.size() >= wanted) this->_points.clear(); // one too many: a new measure starts
     this->_points.push_back(point);
@@ -120,12 +129,23 @@ void xmesh::ui::MainWindow::marks_(void)
     const std::string count = std::to_string(this->_points.size());
 
     this->_count->setText(QString::fromStdString(this->_texts.get("scale.points", {{"n", count}})));
+    this->measurePoints_();
     if (this->_points.empty()) {
         this->_view->setMarks({}, false);
         return;
     }
 
     xmesh::ui::Mark mark = {this->_points, ""};
+
+    if (this->_measuring->isChecked()) {
+        std::vector<xmesh::ui::Mark> marks;
+
+        if (mark.points.size() >= 3) mark.points.push_back(this->_points.front()); // the outline of the area
+        marks.push_back(std::move(mark));
+        if (this->_heightPoint) marks.push_back({{*this->_heightPoint}, ""});
+        this->_view->setMarks(std::move(marks), false);
+        return;
+    }
 
     // What the model says now, to compare with the real distance
     if (this->_method == "distance" && this->_points.size() == 2 && this->_project

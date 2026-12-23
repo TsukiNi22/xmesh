@@ -1,5 +1,10 @@
-// The plain Java of the application: the guide and the manifest of a capture
+// The plain Java of the application: the guide, the walk, the pictures of ARCore and the capture file
 package io.github.tsukini22.xmesh;
+
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class GuideCheck {
 	private static int failures = 0;
@@ -51,6 +56,34 @@ public final class GuideCheck {
 
 		check(XcapWriter.quoted("a\"b\\c\n").equals("\"a\\\"b\\\\c \""), "quoted string");
 		check(XcapWriter.manifest("object", "n", "d", "c").startsWith("format = 1\nmode = \"object\"\n"), "manifest");
+
+		Walk walk = new Walk();
+		float[] origin = {0, 0, 0};
+		float[] ahead = {0, 0, 1};
+		float[] side = {1, 0, 0};
+
+		check(walk.due(origin, ahead, 0), "the first photo");
+		walk.kept(origin, ahead);
+		check(!walk.due(new float[]{1, 0, 0}, ahead, 100), "too soon");
+		check(!walk.due(new float[]{0.1f, 0, 0}, ahead, 1000), "not far enough, not turned");
+		check(walk.due(new float[]{0.3f, 0, 0}, ahead, 2000), "walked far enough");
+		walk.kept(new float[]{0.3f, 0, 0}, ahead);
+		check(Math.abs(walk.walked() - 0.3) < 1e-6, "the length walked");
+		check(!walk.due(origin, side, 2030), "turning too fast");
+		check(walk.due(new float[]{0.3f, 0, 0}, side, 8000), "turned enough");
+		check(Walk.distance(origin, new float[]{3, 4, 0}) == 5, "distance");
+
+		// 2 x 2 pixels, one byte of padding after each row, the chroma interleaved
+		ByteBuffer luma = ByteBuffer.wrap(new byte[]{1, 2, 0, 3, 4});
+		byte[] nv21 = Yuv.nv21(luma, 3, ByteBuffer.wrap(new byte[]{9}), ByteBuffer.wrap(new byte[]{8}), 2, 2, 2, 2);
+
+		check(Arrays.equals(nv21, new byte[]{1, 2, 3, 4, 8, 9}), "nv21");
+		check(Arrays.equals(Yuv.gray(nv21, 2, 2, 2), new int[]{0xff010101}), "gray");
+
+		Map<String, float[]> poses = new LinkedHashMap<>();
+
+		poses.put("0001.jpg", new float[]{1, 2.5f, -3});
+		check(XcapWriter.poses(poses).equals("{\"images\": {\"0001.jpg\": [1.0, 2.5, -3.0]}}\n"), "poses");
 
 		if (failures > 0) System.exit(1);
 		System.out.println("ok");

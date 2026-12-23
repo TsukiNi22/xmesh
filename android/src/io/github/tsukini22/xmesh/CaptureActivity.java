@@ -4,6 +4,7 @@ package io.github.tsukini22.xmesh;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -54,6 +55,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 	private Button _mode;
 	private Button _auto;
 	private Button _background; // turntable only
+	private Button _walk; // room only, with ARCore
 
 	private String _kind = "object"; // object (walked around), place (a room), turntable (the object turns)
 	private boolean _empty = false; // the photo asked is the scene without the object
@@ -110,6 +112,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		((FrameLayout.LayoutParams) this._coverage.getLayoutParams()).bottomMargin = size / 2;
 
 		this._mode = this.button(bottom, "", view -> this.nextMode());
+		this._walk = this.button(bottom, "ARCore", view -> this.walk());
 		this._background = this.button(bottom, tr("Empty shot", "Fond vide"), view -> this.shootEmpty());
 		this._auto = this.button(bottom, "", view -> this.toggleAuto());
 		this.button(bottom, tr("Photo", "Photo"), view -> this.shoot(true));
@@ -148,6 +151,10 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 			+ (message.isEmpty() ? "" : " · " + message));
 		this._coverage.setVisibility(turntable ? View.GONE : View.VISIBLE);
 		this._background.setVisibility(turntable ? View.VISIBLE : View.GONE);
+		// A walk gives the scale: offered before the first photo, one capture never mixing the two ways
+		boolean walk = this._kind.equals("place") && this._session.count() == 0 && PlaceActivity.supported(this);
+
+		this._walk.setVisibility(walk ? View.VISIBLE : View.GONE);
 		if (turntable) this._mode.setText(tr("Turntable", "Plateau"));
 		else this._mode.setText(this._kind.equals("place") ? tr("Room", "Pièce") : tr("Object", "Objet"));
 		this._auto.setText(this._running ? tr("Pause", "Pause") : tr("Start", "Démarrer"));
@@ -171,6 +178,12 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		this.shoot(true);
 		this._empty = this._busy;
 		this.status("");
+	}
+
+	// The camera is given back when this screen leaves, before the walk takes it
+	private void walk() {
+		this.startActivity(new Intent(this, PlaceActivity.class));
+		this.finish();
 	}
 
 	private void toggleAuto() {

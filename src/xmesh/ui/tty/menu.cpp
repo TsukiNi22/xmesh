@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/project/summary.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/capture/import.hpp"
+#include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/ui/tty/tty.hpp"
 #include <iostream>
@@ -98,6 +99,18 @@ static void clean_model(const xmesh::project::Project& project)
     std::cout << report.before << " -> " << report.after << " triangles" << std::endl;
 }
 
+// Picked points need a view or their coordinates (xmesh measure --points): the whole model only here
+static void measure_model(const xmesh::project::Project& project)
+{
+    const bool scaled = project.estimate().source != xmesh::scale::Source::None;
+    const xmesh::mesh::Figures figures = xmesh::mesh::figures(project.loadModel());
+
+    for (const auto &[name, value]: xmesh::mesh::figure_lines(figures, scaled))
+        std::cout << name << ": " << value << std::endl;
+    if (!figures.volume) std::cout << "volume: none, the model is open (l, then o closes it)" << std::endl;
+    if (!scaled) std::cout << "the model is unscaled" << std::endl;
+}
+
 // Returns when the project is left or deleted
 static void project_menu(const xmesh::project::Context& context, const std::string& name)
 {
@@ -105,7 +118,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
         const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
 
         std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
-            << "i import  c capture  b build  l clean up  s show sizes  e export  d delete  q back" << std::endl;
+            << "i import  c capture  b build  l clean up  s show sizes  m measure  e export  d delete  q back" << std::endl;
 
         const std::optional<std::string> choice = ask(name);
 
@@ -116,6 +129,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
             else if (*choice == "b") (void)xmesh::ui::run_build(context, project, context.settings);
             else if (*choice == "l") clean_model(project);
             else if (*choice == "s") std::cout << xmesh::project::summary_text(xmesh::project::summarize(project, true));
+            else if (*choice == "m") measure_model(project);
             else if (*choice == "e") export_model(context, project);
             else if (*choice == "d" && ask("delete " + name + " and everything in it? [y/N]") == "y") {
                 xmesh::project::remove_project(context.root(), name);

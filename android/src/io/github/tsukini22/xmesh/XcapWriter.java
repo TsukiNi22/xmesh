@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -29,13 +30,29 @@ final class XcapWriter {
 			+ "created = " + quoted(created) + "\n";
 	}
 
+	// <photo, position of the camera in metres, Y up>: the format of poses.json
+	static String poses(Map<String, float[]> poses) {
+		StringBuilder text = new StringBuilder("{\"images\": {");
+		String separator = "";
+
+		for (Map.Entry<String, float[]> pose: poses.entrySet()) {
+			float[] at = pose.getValue();
+
+			text.append(separator).append(quoted(pose.getKey())).append(": [")
+				.append(at[0]).append(", ").append(at[1]).append(", ").append(at[2]).append(']');
+			separator = ", ";
+		}
+		return text.append("}}\n").toString();
+	}
+
 	static void write(File file, String text) throws IOException {
 		try (FileOutputStream out = new FileOutputStream(file)) {
 			out.write(text.getBytes(StandardCharsets.UTF_8));
 		}
 	}
 
-	// folder: manifest.toml, camera.json, images/ and, when taken, background.jpg. The archive appears once it is whole
+	// folder: manifest.toml, camera.json, images/ and, when there are, poses.json and background.jpg.
+	// The archive appears once it is whole
 	static void pack(File folder, File archive) throws IOException {
 		File partial = new File(archive.getPath() + ".part");
 
@@ -43,9 +60,11 @@ final class XcapWriter {
 			store(zip, new File(folder, "manifest.toml"), "manifest.toml");
 			store(zip, new File(folder, "camera.json"), "camera.json");
 
-			File background = new File(folder, "background.jpg");
+			for (String name: new String[]{"poses.json", "background.jpg"}) {
+				File file = new File(folder, name);
 
-			if (background.isFile()) store(zip, background, "background.jpg");
+				if (file.isFile()) store(zip, file, name);
+			}
 
 			File[] images = new File(folder, "images").listFiles();
 

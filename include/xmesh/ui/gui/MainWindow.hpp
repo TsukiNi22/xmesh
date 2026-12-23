@@ -25,6 +25,7 @@ File Description:
     #include <utils/utils.hpp>                // _cold
     #include "../../core/project/Context.hpp" // xmesh::project::Context
     #include "../../core/project/Project.hpp" // xmesh::project::Project
+    #include "../../core/mesh/measure.hpp"    // xmesh::mesh::Line
     #include "x/ui/widgets/controls.hpp"      // x::ui::show_toast
     #include "x/ui/widgets/basics.hpp"        // x::ui::Tone, x::design::Texts
     #include "x/app/job/Job.hpp"              // x::app::Job
@@ -94,6 +95,13 @@ class MainWindow: public QMainWindow {
         QDoubleSpinBox* _marker = nullptr; // millimetres
         QLabel* _count = nullptr;
 
+        /* measure */
+        QWidget* _measure = nullptr;
+        QCheckBox* _measuring = nullptr; // the clicks are points of a measure
+        QCheckBox* _heightNext = nullptr; // the next one is above the outline
+        std::optional<xmesh::geometry::Vec3> _heightPoint;
+        QLabel* _measured = nullptr;
+
         /* export */
         QString _unit = "auto";
 
@@ -133,6 +141,12 @@ class MainWindow: public QMainWindow {
         void marks_(void);
         void apply_(void);
         void markerSheet_(void);
+
+        /* measure */
+        _cold QWidget* measurePanel_(void);
+        void measurePoints_(void);
+        void measureModel_(void);
+        void showFigures_(const std::vector<xmesh::mesh::Line>& lines, const bool scaled);
 
         /* files */
         _cold QWidget* exportPanel_(void);

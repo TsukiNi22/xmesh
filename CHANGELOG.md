@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v1.0.0 - 2026-12-23
+### Added
+- Room mode of the Android app with ARCore (phones that have it): photos taken while walking, the walked positions saved with them, the model scaled from these positions without any measure
+- Measures: length, perimeter, area, height and volume of picked points, surface and volume of a model (`xmesh measure`, Qt window, web viewer)
+- `android/fetch_arcore.sh`: the ARCore library, checked against its published sum
+### Changed
+- The Android app needs a shell of libx that takes `.aar` libraries (`AARS` of `app.conf`)
+
 ## v0.3.0 - 2026-12-23
 ### Added
 - Turntable captures: the object turns in front of a still camera; masks of the photos from a picture of the empty scene, or without one (`xmesh masks`, needs OpenCV)

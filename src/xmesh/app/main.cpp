@@ -37,6 +37,7 @@ static constexpr const char* DESCRIPTION =
     "  xmesh build <name>                    rebuild the model (Ctrl+C stops, a next build resumes)\n"
     "  xmesh scale <name> ...                --distance, --reference with --corners, or --marker\n"
     "  xmesh export <name> <file>            write .glb, .obj, .ply or .stl, or the capture as .xcap\n"
+    "  xmesh measure <name> [--points p]     area and volume of the model, or of picked points\n"
     "  xmesh list | show <name> | delete <name>\n"
     "  xmesh marker <id> <mm> <file.svg>     printable marker giving the scale\n"
     "  xmesh masks <name> [--background photo]   cut the object out of its photos (turntable)\n"

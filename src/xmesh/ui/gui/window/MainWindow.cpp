@@ -175,6 +175,8 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     column->addWidget(card);
     this->_scale = this->scalePanel_();
     column->addWidget(this->_scale);
+    this->_measure = this->measurePanel_();
+    column->addWidget(this->_measure);
     this->_edit = this->editPanel_();
     column->addWidget(this->_edit);
     this->_export = this->exportPanel_();
@@ -221,7 +223,8 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
     this->_edited = false;
     this->_turntable = false;
     this->_view->setMesh(std::nullopt);
-    this->_view->setMarks({}, false);
+    this->_points.clear(); // picked on the model that was shown
+    this->marks_();
     this->_title->setText("xmesh");
     this->_facts->setText(this->tr_("app.pick"));
     this->state_();
@@ -279,6 +282,7 @@ void xmesh::ui::MainWindow::state_(void)
     this->_capture->setEnabled(open && !running);
     this->_scale->setEnabled(open && !here);
     this->_export->setEnabled(open && this->_built && !here);
+    this->_measure->setEnabled(open && this->_built && !here);
     this->_edit->setEnabled(open && this->_built && !running); // one task at a time
     this->_revert->setVisible(open && this->_edited);
     this->_background->setVisible(open && this->_turntable);
