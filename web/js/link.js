@@ -291,9 +291,12 @@ window.xmesh = window.xmesh || {};
         $("switches").replaceChildren(x.languageSwitch(), x.themeSwitch());
     }
 
-    function start() {
-        const code = new URLSearchParams(window.location.search).get("code");
+    /* The code of a scanned link */
+    function scanned(code) {
+        connect(code).then(enter).catch(failed).finally(() => status(""));
+    }
 
+    function start() {
         x.i18n.apply();
         switches();
         x.i18n.onChange(() => {
@@ -310,11 +313,9 @@ window.xmesh = window.xmesh || {};
         $("fit").addEventListener("click", () => view && view.fit());
         $("scan").addEventListener("click", () => native && native.capture());
         pair();
-        /* The code of a scanned link */
-        if (code) {
-            window.history.replaceState(null, "", window.location.pathname);
-            connect(code).then(enter).catch(failed).finally(() => status(""));
-        }
+        /* Given by the Android application once the page is loaded, never in the URL */
+        if (window.xPairingCode) scanned(window.xPairingCode);
+        else window.addEventListener("x-pairing-code", event => scanned(event.detail), { once: true });
     }
 
     document.addEventListener("DOMContentLoaded", start);

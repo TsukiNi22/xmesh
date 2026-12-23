@@ -8,7 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
-import io.github.tsukini22.x.shell.PinnedConnection;
+import io.github.tsukini22.x.shell.Shell;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -182,7 +182,7 @@ final class Transfer {
 	}
 
 	private HttpsURLConnection open(String path) throws Exception {
-		HttpsURLConnection connection = PinnedConnection.open(this._context, this._origin, path);
+		HttpsURLConnection connection = Shell.openPinned(this._context, this._origin, path);
 
 		connection.setReadTimeout(TIMEOUT);
 		connection.setRequestProperty("Authorization", "Bearer " + this._token);
