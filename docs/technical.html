@@ -609,7 +609,7 @@ footer.site { padding-bottom: max(30px, env(safe-area-inset-bottom)); }
       <tr><td><code>GET /api/log/&lt;id&gt;</code></td><td><span data-lang="en">Phone</span><span data-lang="fr">Téléphone</span></td><td><span data-lang="en">The build log, same pieces</span><span data-lang="fr">Le journal de construction, mêmes morceaux</span></td></tr>
     </tbody>
   </table></div>
-  <p><span data-lang="en">Over <code>/link</code>, disk and digest work runs on one worker thread, not on the network loop; a client with more than 4 MiB waiting is disconnected. The SHA-256 is advanced with each piece, so finishing reads nothing back. An HTTP request is answered on the loop (libx has no deferred answer): 2 MiB of upload or 1 MiB of a file at most.</span><span data-lang="fr">Sur <code>/link</code>, le disque et l’empreinte sont traités par un fil dédié, pas par la boucle réseau ; un client avec plus de 4 Mio en attente est déconnecté. Le SHA-256 avance à chaque morceau : la fin ne relit rien. Une requête HTTP est traitée sur la boucle (libx n’a pas de réponse différée) : 2 Mio d’envoi ou 1 Mio de fichier au plus.</span></p>
+  <p><span data-lang="en"><code>/link</code> messages and API requests run on one worker thread, not on the network loop; a client with more than 4 MiB waiting is disconnected. The SHA-256 is advanced with each piece, so finishing reads nothing back. A file is read by the server while it sends it, 1 MiB per answer at most.</span><span data-lang="fr">Les messages de <code>/link</code> et les requêtes de l’API sont traités par un fil dédié, pas par la boucle réseau ; un client avec plus de 4 Mio en attente est déconnecté. Le SHA-256 avance à chaque morceau : la fin ne relit rien. Un fichier est lu par le serveur pendant qu’il l’envoie, 1 Mio par réponse au plus.</span></p>
   <div class="callout ok"><p><span data-lang="en">A stopped node resumes its jobs from their checkpoint. An unfinished upload is removed on an error, when its WebSocket closes, after 1 hour without a piece, or with the node; until then the phone resumes it at its offset.</span><span data-lang="fr">Un nœud arrêté reprend ses travaux depuis leur point de contrôle. Un envoi inachevé est supprimé sur erreur, à la fermeture de son WebSocket, après 1 heure sans morceau, ou avec le nœud ; jusque-là le téléphone le reprend à sa position.</span></p></div>
 </section>
 
@@ -628,7 +628,6 @@ ctest --test-dir build --output-on-failure</code></pre>
       <tr><td><code>XMESH_STABLE_RELEASE</code></td><td><span data-lang="en">Stable package channel</span><span data-lang="fr">Canal de paquets stable</span></td></tr>
     </tbody>
   </table></div>
-  <div class="callout warn"><p><span data-lang="en">The APK needs the <code>AARS</code> key of the libx shell, missing from libx 0.6.</span><span data-lang="fr">L’APK demande la clé <code>AARS</code> du socle libx, absente de libx 0.6.</span></p></div>
 </section>
 
 <nav class="pager" aria-label="Pages">

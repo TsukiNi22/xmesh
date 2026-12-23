@@ -8,7 +8,7 @@ What xmesh links, fetches or runs. Each keeps its own license.
 | [libutils](https://github.com/TsukiNi22/libutils) | arguments, errors | MIT |
 | [libx](https://github.com/TsukiNi22/libx) | settings, pairing, web server, theme | MIT |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON (through libx) | MIT |
-| [OpenSSL](https://www.openssl.org) | compute link (through libx), digest of uploads | Apache-2.0 |
+| [OpenSSL](https://www.openssl.org) | compute link and digest of uploads (through libx) | Apache-2.0 |
 | [Qt 6](https://www.qt.io), optional | window | LGPL-3.0 |
 | [OpenCV](https://opencv.org), optional | markers and masks | Apache-2.0 |
 

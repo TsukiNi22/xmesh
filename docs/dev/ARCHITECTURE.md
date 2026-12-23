@@ -28,4 +28,4 @@ xmesh/
 | `security` + `net` | pairing and transfer of `compute/` |
 | `web`, `ui` | viewer pages, theme |
 | `apk` shell | base of `android/` (camera and QR hooks) |
-| `app`, `suite` | settings, logs, packaging |
+| `app`, `suite` | settings, logs, worker of the node, packaging |

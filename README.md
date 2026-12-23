@@ -60,7 +60,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | clang | C++20 | `clang` | `clang` |
 | CMake | 3.20 | `cmake` | `cmake` |
 | libutils | 5.0 | `libutils-dev` | `libutils-dev` |
-| libx | 0.6 | `libx libx-ui-dev` | `libx libx-ui-dev` |
+| libx | 0.7 | `libx libx-ui-dev` | `libx libx-ui-dev` |
 | OpenSSL | 3 | `openssl-devel` | `libssl-dev` |
 | nlohmann/json | 3 | `json-devel` | `nlohmann-json3-dev` |
 | toml++ | 3 | `tomlplusplus-devel` | `libtomlplusplus-dev` |
