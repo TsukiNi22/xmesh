@@ -36,6 +36,8 @@ namespace xmesh::ui { // namespace start
 // Rebuilds with the progress on the terminal, Ctrl+C stops (a next call resumes). true: built
 _nodiscard bool run_build(const xmesh::project::Context& context, const xmesh::project::Project& project,
     const xmesh::project::Settings& settings);
+_nodiscard bool run_splats(const xmesh::project::Context& context, const xmesh::project::Project& project,
+    const xmesh::project::Settings& settings);
 // Takes photos with a camera ("" : the one of the settings, else the first), saying it records. Returns the number
 std::size_t run_capture(const xmesh::project::Context& context, const xmesh::project::Project& project, const std::string& device,
     const double interval, const std::size_t count);

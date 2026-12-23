@@ -22,6 +22,7 @@ File Description:
 #include "xmesh/core/geometry/Vector.hpp"
 #include <gtest/gtest.h>
 #include <numbers>
+#include <array>
 #include <cmath>
 
 static void near(const xmesh::geometry::Vec3& a, const xmesh::geometry::Vec3& b)
@@ -61,6 +62,16 @@ TEST(Mat3, RotationBetween) {
     near(xmesh::geometry::rotation_between({1, 0, 0}, {0, 1, 0}) * xmesh::geometry::Vec3{1, 0, 0}, {0, 1, 0});
     near(xmesh::geometry::rotation_between({0, 1, 0}, {0, -1, 0}) * xmesh::geometry::Vec3{0, 1, 0}, {0, -1, 0});
     near(xmesh::geometry::rotation_between({1, 0, 0}, {-1, 0, 0}) * xmesh::geometry::Vec3{1, 0, 0}, {-1, 0, 0});
+}
+
+TEST(Mat3, BackToAQuaternion) {
+    // One turn of each branch: small, then half turns around x, y and z
+    for (const std::array<double, 4>& q: {std::array<double, 4>{0.8, 0.6, 0.0, 0.0}, {0.0, 1.0, 0.0, 0.0}, {0.0, 0.0, 1.0, 0.0}, {0.0, 0.0, 0.0, 1.0}}) {
+        const std::array<double, 4> back = xmesh::geometry::to_quaternion(xmesh::geometry::from_quaternion(q[0], q[1], q[2], q[3]));
+
+        for (std::size_t i = 0; i < 4; ++i)
+            EXPECT_NEAR(back[i], q[i], 1e-9);
+    }
 }
 
 /* ---------------------------- Similarity ---------------------------- */

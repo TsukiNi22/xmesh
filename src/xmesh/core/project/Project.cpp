@@ -125,6 +125,16 @@ _nodiscard xmesh::mesh::Mesh xmesh::project::Project::loadModel(void) const
     return mesh;
 }
 
+_nodiscard std::vector<xmesh::io::Splat> xmesh::project::Project::loadSplats(void) const
+{
+    if (!this->hasSplats()) refuse(utils::exception::InternalCode::Read, "the splats of " + this->name() + " are not trained yet");
+
+    std::vector<xmesh::io::Splat> splats = xmesh::io::load_splats(this->splatFile());
+
+    xmesh::io::move_splats(splats, this->transform());
+    return splats;
+}
+
 void xmesh::project::Project::saveModel(const xmesh::mesh::Mesh& mesh) const
 {
     const std::filesystem::path folder = this->modelFile().parent_path();

@@ -25,12 +25,14 @@ File Description:
 #include "xmesh/platform/camera.hpp"
 #include "xmesh/ui/Interrupt.hpp"
 #include "xmesh/ui/tty/tty.hpp"
+#include <functional>
 #include <iostream>
 #include <chrono>
 #include <thread>
 
-_nodiscard bool xmesh::ui::run_build(const xmesh::project::Context& context, const xmesh::project::Project& project,
-    const xmesh::project::Settings& settings)
+// Shows the steps of a job until it ends, Ctrl+C stops it. false: not done
+static bool follow(const std::function<std::unique_ptr<x::app::Job>(x::app::JobListener)>& make, const std::filesystem::path& log,
+    const std::string& again)
 {
     std::string shown;
     const x::app::JobListener listener = [&shown](const x::app::JobStatus& status) {
@@ -38,11 +40,10 @@ _nodiscard bool xmesh::ui::run_build(const xmesh::project::Context& context, con
         shown = status.step;
         std::cout << "[" << status.done << "/" << status.total << "] " << status.step << std::endl;
     };
-    const std::unique_ptr<x::app::Job> job = xmesh::project::make_build_job(project.folder(), settings, listener);
+    const std::unique_ptr<x::app::Job> job = make(listener);
     const xmesh::ui::Interrupt interrupt;
 
-    (void)context;
-    std::cout << "log: " << project.logFile().string() << std::endl;
+    std::cout << "log: " << log.string() << std::endl;
     job->start();
     while (job->status().state == x::app::JobState::Waiting || job->status().state == x::app::JobState::Running) {
         if (interrupt.asked()) job->cancel();
@@ -53,9 +54,27 @@ _nodiscard bool xmesh::ui::run_build(const xmesh::project::Context& context, con
 
     if (state == x::app::JobState::Done) return true;
     // The engines get the Ctrl+C too: their failure is the interruption
-    if (interrupt.asked()) std::cerr << "stopped: build again to resume" << std::endl;
+    if (interrupt.asked()) std::cerr << "stopped: " << again << std::endl;
     else std::cerr << "failed: " << job->status().error << std::endl;
     return false;
+}
+
+_nodiscard bool xmesh::ui::run_build(const xmesh::project::Context& context, const xmesh::project::Project& project,
+    const xmesh::project::Settings& settings)
+{
+    (void)context;
+    return follow([&project, &settings](x::app::JobListener listener) {
+        return xmesh::project::make_build_job(project.folder(), settings, std::move(listener));
+    }, project.logFile(), "build again to resume");
+}
+
+_nodiscard bool xmesh::ui::run_splats(const xmesh::project::Context& context, const xmesh::project::Project& project,
+    const xmesh::project::Settings& settings)
+{
+    (void)context;
+    return follow([&project, &settings](x::app::JobListener listener) {
+        return xmesh::project::make_splat_job(project.folder(), settings, std::move(listener));
+    }, project.logFile(), "train the splats again to start over");
 }
 
 std::size_t xmesh::ui::run_capture(const xmesh::project::Context& context, const xmesh::project::Project& project,

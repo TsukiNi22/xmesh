@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/project/summary.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/capture/import.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/ui/tty/tty.hpp"
@@ -58,9 +59,15 @@ static void import_files(const xmesh::project::Context& context, const xmesh::pr
 
 static void export_model(const xmesh::project::Context& context, const xmesh::project::Project& project)
 {
-    const std::optional<std::string> file = ask("file to write (.glb, .obj, .ply or .stl)");
+    const std::optional<std::string> file = ask("file to write (.glb, .obj, .ply, .stl or .splat)");
 
     if (!file || file->empty()) return;
+
+    if (std::filesystem::path(*file).extension() == ".splat") {
+        xmesh::io::save_splats(project.loadSplats(), *file);
+        std::cout << "wrote " << *file << std::endl;
+        return;
+    }
 
     std::optional<xmesh::io::Unit> unit;
     if (!context.settings.unit.empty()) unit = xmesh::io::unit_named(context.settings.unit);
@@ -118,7 +125,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
         const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
 
         std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
-            << "i import  c capture  b build  l clean up  s show sizes  m measure  e export  d delete  q back" << std::endl;
+            << "i import  c capture  b build  g splats  l clean up  s show sizes  m measure  e export  d delete  q back" << std::endl;
 
         const std::optional<std::string> choice = ask(name);
 
@@ -127,6 +134,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
             if (*choice == "i") import_files(context, project);
             else if (*choice == "c") (void)xmesh::ui::run_capture(context, project, "", 1.0, 40);
             else if (*choice == "b") (void)xmesh::ui::run_build(context, project, context.settings);
+            else if (*choice == "g") (void)xmesh::ui::run_splats(context, project, context.settings);
             else if (*choice == "l") clean_model(project);
             else if (*choice == "s") std::cout << xmesh::project::summary_text(xmesh::project::summarize(project, true));
             else if (*choice == "m") measure_model(project);

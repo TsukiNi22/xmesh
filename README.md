@@ -9,6 +9,8 @@ Turns photos or a phone walk-through into a 3D file at real scale.
 - **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
 - **Rooms:** walk with an ARCore phone, the model comes out at real scale
 - **Measures:** lengths, areas and volumes on the model, indications rather than surveying
+- **Splats:** gaussian splats trained with Brush from the same cameras, for the looks of a scene
+- **Preview on the phone:** during a room walk, what the depth sensor already covered
 - **Turntable:** masks of a turning object, merge of a second pass (object laid another way)
 - **Cleanup:** floor, loose pieces, holes, decimation, watertight solid to print
 - **Compute link:** send a scan to a stronger machine, fetch the model and its log back
@@ -28,6 +30,13 @@ xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
 xmesh measure cube                      # surface and volume, --points for picked places
 xmesh view cube --web
+```
+
+Gaussian splats of a built model (needs [Brush](https://github.com/ArthurBrussee/brush) and a model built with the `openmvs` or `colmap-dense` engine):
+
+```bash
+xmesh splat cube
+xmesh export cube cube.splat
 ```
 
 A small object on a turntable, then a second pass laid on its side:
@@ -58,7 +67,7 @@ build_apk.sh android/app.conf           # script of the libx shell
 
 The room walk uses [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core), under Google's terms and privacy policy. Without it, the photo modes work the same.
 
-`xmesh --help` lists every command, `xmesh --doctor` checks the programs it needs: COLMAP, OpenMVS or AliceVision, FFmpeg.
+`xmesh --help` lists every command, `xmesh --doctor` checks the programs it needs: COLMAP, OpenMVS or AliceVision, FFmpeg, Brush for the splats.
 
 ## Documentation
 - [Idea](docs/dev/IDEA.md)

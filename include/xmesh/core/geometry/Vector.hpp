@@ -102,6 +102,34 @@ _nodiscard inline xmesh::geometry::Mat3 from_quaternion(const double w, const do
     return r;
 }
 
+// The unit quaternion (w, x, y, z) of a rotation
+_nodiscard inline std::array<double, 4> to_quaternion(const xmesh::geometry::Mat3& r)
+{
+    const std::array<std::array<double, 3>, 3>& m = r.m;
+    const double trace = m[0][0] + m[1][1] + m[2][2];
+
+    if (trace > 0.0) {
+        const double s = 2.0 * std::sqrt(trace + 1.0);
+
+        return {s / 4.0, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s};
+    }
+    // The largest diagonal term keeps the division away from 0
+    if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const double s = 2.0 * std::sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]);
+
+        return {(m[2][1] - m[1][2]) / s, s / 4.0, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s};
+    }
+    if (m[1][1] > m[2][2]) {
+        const double s = 2.0 * std::sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]);
+
+        return {(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, s / 4.0, (m[1][2] + m[2][1]) / s};
+    }
+
+    const double s = 2.0 * std::sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]);
+
+    return {(m[1][0] - m[0][1]) / s, (m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4.0};
+}
+
 // p -> scale * rotation * p + translation
 struct Similarity {
     double scale = 1.0;

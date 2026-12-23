@@ -53,7 +53,7 @@ namespace xmesh::ui { // namespace start
 /* CLASS */
 
 /*
- * One long task at a time (import, record, build, cleanup, merge), in its own thread: the window polls it.
+ * One long task at a time (import, record, build, splats, cleanup, merge), in its own thread: the window polls it.
  * The widgets are made again when the language changes
 */
 class MainWindow: public QMainWindow {
@@ -64,6 +64,7 @@ class MainWindow: public QMainWindow {
         bool _built = false; // the shown project has a model
         bool _edited = false; // cleaned or merged since
         bool _turntable = false; // its photos need masks
+        bool _splats = false; // splats were trained
 
         /* widgets */
         QListWidget* _list = nullptr;
@@ -112,6 +113,10 @@ class MainWindow: public QMainWindow {
         QPushButton* _revert = nullptr;
         QPushButton* _background = nullptr; // turntable only
 
+        /* splats */
+        QPushButton* _train = nullptr; // built model only
+        QCheckBox* _cloud = nullptr; // the splat points in place of the mesh
+
         // ------------ Function ---------- //
         /* window */
         inline void say_(const QString& text, const x::ui::Tone tone = x::ui::Tone::Ok) {x::ui::show_toast(this, text, tone);};
@@ -132,6 +137,7 @@ class MainWindow: public QMainWindow {
         void import_(void);
         void record_(void);
         void rebuild_(void);
+        void train_(void); // the gaussian splats
         void start_(const std::string& name, std::unique_ptr<x::app::Job> job, std::function<void(void)> finished);
         void poll_(void);
 

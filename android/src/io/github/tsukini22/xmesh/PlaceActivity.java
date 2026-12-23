@@ -14,6 +14,7 @@ import android.media.ExifInterface;
 import android.media.Image;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -41,6 +42,8 @@ import com.google.ar.core.exceptions.UnavailableException;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,11 +55,16 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 	private static final int ADVISED = 20; // photos under which a model often fails
 	private static final int QUALITY = 92; // of the JPEG
 	private static final int MEASURED = 480; // width enough to measure the sharpness
+	private static final long SAMPLED = 200; // ms between two depths added to the preview
+	private static final long SHOWN = 1000; // ms between two updates of its points
 
 	private final ExecutorService _files = Executors.newSingleThreadExecutor(); // the capture is written here only
 	private final PlaceBackground _background = new PlaceBackground();
 	private final Guide _guide = new Guide(true); // for the blurred photos
 	private final Walk _walk = new Walk();
+	private final ExecutorService _depths = Executors.newSingleThreadExecutor(); // the preview, never delaying the photos
+	private final Preview _preview = new Preview();
+	private final PreviewPoints _points = new PreviewPoints();
 
 	private CaptureSession _capture;
 	private GLSurfaceView _surface;
@@ -71,6 +79,10 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 	private volatile boolean _tracking = false; // ARCore knows where the phone is
 	private volatile String _camera = "{}\n"; // lens of the last photo
 	private boolean _saving = false;
+	private volatile boolean _depth = false; // the phone measures depths
+	private volatile boolean _integrating = false; // a depth being added
+	private long _sampled = 0; // of the last depth taken (GL thread)
+	private long _shown = 0; // of the last points made (preview thread)
 	private boolean _resized = true; // the screen is to be told to ARCore (GL thread)
 	private int _width = 0;
 	private int _height = 0;
@@ -180,6 +192,7 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 	public void onSurfaceCreated(GL10 gl, EGLConfig config) {
 		GLES20.glClearColor(0, 0, 0, 1);
 		this._background.create();
+		this._points.create();
 	}
 
 	@Override
@@ -208,6 +221,8 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 
 			this._background.draw(frame);
 			this.track(frame);
+			this.measure(frame);
+			this.overlay(frame);
 		} catch (CameraNotAvailableException e) {
 			this.report(tr("camera not available", "caméra indisponible"));
 		}
@@ -251,6 +266,68 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 		} catch (NotYetAvailableException e) {
 			// The next frames will have it
 		}
+	}
+
+	// A depth of the frame for the preview, a few times a second while capturing
+	private void measure(Frame frame) {
+		long now = SystemClock.elapsedRealtime();
+
+		if (!this._depth || !this._tracking || !this._running || this._integrating || now - this._sampled < SAMPLED) return;
+		try (Image image = frame.acquireDepthImage16Bits()) {
+			Image.Plane plane = image.getPlanes()[0];
+			ByteBuffer bytes = plane.getBuffer().order(ByteOrder.LITTLE_ENDIAN);
+			int width = image.getWidth();
+			int height = image.getHeight();
+			short[] depth = new short[width * height];
+
+			for (int y = 0; y < height; ++y) {
+				for (int x = 0; x < width; ++x) depth[y * width + x] = bytes.getShort(y * plane.getRowStride() + x * plane.getPixelStride());
+			}
+
+			// The depth covers the picture of the screen: its lens, brought to the size of the depth
+			com.google.ar.core.Camera camera = frame.getCamera();
+			CameraIntrinsics lens = camera.getTextureIntrinsics();
+			int[] size = lens.getImageDimensions();
+			float wide = (float) width / size[0];
+			float high = (float) height / size[1];
+			float fx = lens.getFocalLength()[0] * wide;
+			float fy = lens.getFocalLength()[1] * high;
+			float cx = lens.getPrincipalPoint()[0] * wide;
+			float cy = lens.getPrincipalPoint()[1] * high;
+			float[] pose = new float[16];
+
+			camera.getPose().toMatrix(pose, 0);
+			this._sampled = now;
+			this._integrating = true;
+			this._depths.execute(() -> this.add(depth, width, height, fx, fy, cx, cy, pose));
+		} catch (NotYetAvailableException e) {
+			// The first depths come after a few movements
+		}
+	}
+
+	private void add(short[] depth, int width, int height, float fx, float fy, float cx, float cy, float[] pose) {
+		this._preview.integrate(depth, width, height, fx, fy, cx, cy, pose);
+		if (SystemClock.elapsedRealtime() - this._shown >= SHOWN) {
+			this._points.show(this._preview.points(PreviewPoints.MOST));
+			this._shown = SystemClock.elapsedRealtime();
+		}
+		this._integrating = false;
+	}
+
+	// What is already covered, over the picture
+	private void overlay(Frame frame) {
+		com.google.ar.core.Camera camera = frame.getCamera();
+
+		if (!this._depth || camera.getTrackingState() != TrackingState.TRACKING) return;
+
+		float[] view = new float[16];
+		float[] projection = new float[16];
+		float[] both = new float[16];
+
+		camera.getViewMatrix(view, 0);
+		camera.getProjectionMatrix(projection, 0, 0.1f, 30);
+		Matrix.multiplyMM(both, 0, projection, 0, view, 0);
+		this._points.draw(both);
 	}
 
 	// ---------- The photos, on their thread ----------
@@ -315,6 +392,8 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 		// Behind the photo still being written
 		this._files.execute(() -> {
 			try {
+				this.keepPreview();
+
 				String name = this._capture.save("place", Build.MODEL, this._camera);
 
 				this.runOnUiThread(() -> {
@@ -328,6 +407,15 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 				});
 			}
 		});
+	}
+
+	// The preview is a help: the photos are saved without it when it cannot be written
+	private void keepPreview() {
+		try {
+			this._capture.writePreview(this._preview);
+		} catch (IOException e) {
+			this.runOnUiThread(() -> Toast.makeText(this, tr("Preview not saved", "Aperçu non enregistré"), Toast.LENGTH_LONG).show());
+		}
 	}
 
 	// Leaving with photos is asked. Kept, they are taken back by the photo mode: the positions hold within one walk
@@ -396,6 +484,8 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 			config.setFocusMode(Config.FocusMode.AUTO);
 			config.setPlaneFindingMode(Config.PlaneFindingMode.DISABLED);
 			config.setLightEstimationMode(Config.LightEstimationMode.DISABLED);
+			this._depth = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC);
+			if (this._depth) config.setDepthMode(Config.DepthMode.AUTOMATIC);
 			session.configure(config);
 			this._session = session;
 			return true;
@@ -434,6 +524,7 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 	@Override
 	protected void onDestroy() {
 		this._files.shutdown(); // what is queued is still written
+		this._depths.shutdown();
 		if (this._session != null) this._session.close();
 		this._session = null;
 		super.onDestroy();

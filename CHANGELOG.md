@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v1.1.0 - 2026-12-23
+### Added
+- Gaussian splats: `xmesh splat` trains them with Brush from the cameras of a built model; shown as points in the Qt window and the web viewer, exported as `.splat` or `.ply`, in the scale of the model
+- Android room walk: what the depth sensor already saw shows as points over the camera, and its coarse mesh goes into the capture (`preview.ply`)
+
 ## v1.0.0 - 2026-12-23
 ### Added
 - Room mode of the Android app with ARCore (phones that have it): photos taken while walking, the walked positions saved with them, the model scaled from these positions without any measure

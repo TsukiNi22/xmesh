@@ -156,6 +156,16 @@ void xmesh::ui::MainWindow::rebuild_(void)
     });
 }
 
+void xmesh::ui::MainWindow::train_(void)
+{
+    if (!this->_project || this->_job) return;
+
+    this->guard_([this]() {
+        this->start_(this->_project->name(), xmesh::project::make_splat_job(this->_project->folder(), this->_context.settings),
+            [this]() {this->say_(this->tr_("splats.done"));});
+    });
+}
+
 void xmesh::ui::MainWindow::start_(const std::string& name, std::unique_ptr<x::app::Job> job, std::function<void(void)> finished)
 {
     this->_job = std::move(job);

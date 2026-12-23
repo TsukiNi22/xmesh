@@ -47,7 +47,9 @@ struct Settings {
     std::string meshroom;
     std::string brush;
     std::string ffmpeg;
-    std::vector<std::string> splatArguments = {"{dataset}", "--export-path", "{folder}", "--total-steps", "{steps}"};
+    // The program must leave {folder}/splat.ply. Older releases of Brush name the step count --total-steps
+    std::vector<std::string> splatArguments = {"{dataset}", "--total-train-iters", "{steps}", "--export-every", "{steps}",
+        "--export-path", "{folder}", "--export-name", "splat.ply"};
 
     /* files and interfaces */
     std::string projects; // empty: the data folder

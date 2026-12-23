@@ -3,7 +3,7 @@ set(TARGET xmesh)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 1.0.0 LANGUAGES CXX)
+project(${TARGET} VERSION 1.1.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -119,6 +119,7 @@ set(SRC_SHARED
     src/xmesh/core/export/glb.cpp
     src/xmesh/core/export/obj.cpp
     src/xmesh/core/export/ply.cpp
+    src/xmesh/core/export/splat.cpp
 
     ## Core (sub-part: capture)
     src/xmesh/core/capture/zip.cpp
@@ -134,6 +135,7 @@ set(SRC_SHARED
     src/xmesh/core/recon/colmap.cpp
     src/xmesh/core/recon/openmvs.cpp
     src/xmesh/core/recon/alicevision.cpp
+    src/xmesh/core/recon/brush.cpp
 
     ## Core (sub-part: scale)
     src/xmesh/core/scale/scale.cpp

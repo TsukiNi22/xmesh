@@ -134,7 +134,7 @@ void xmesh::capture::pack_capture(const xmesh::capture::Capture& capture, const 
     if (!replace && std::filesystem::exists(archive))
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "the file exists: " + archive.string());
     if (images.empty()) throw utils::exception::ErrorException(utils::exception::InternalCode::Empty, "no photo in " + capture.folder.string());
-    for (const char* name: {"camera.json", "poses.json", "scale.json"})
+    for (const char* name: {"camera.json", "poses.json", "scale.json", "preview.ply"})
         if (std::filesystem::exists(capture.folder / name)) files.push_back({name, capture.folder / name});
     const std::filesystem::path background = capture.background();
 
@@ -166,7 +166,10 @@ static bool expected(const std::string& name)
     const std::filesystem::path path(name);
     const std::string parent = path.parent_path().generic_string();
 
-    if (parent.empty()) return name == "manifest.toml" || name == "camera.json" || name == "poses.json" || name == "scale.json" || is_background(name);
+    if (parent.empty()) {
+        return name == "manifest.toml" || name == "camera.json" || name == "poses.json" || name == "scale.json"
+            || name == "preview.ply" || is_background(name);
+    }
     return (parent == "images" || parent == "masks") && xmesh::capture::is_photo(path);
 }
 
@@ -193,7 +196,7 @@ _nodiscard xmesh::capture::Capture xmesh::capture::unpack_capture(const std::fil
         // The folder was empty or missing: all it holds is ours
         std::error_code ignored;
         for (const char* name: {"images", "masks", "manifest.toml", "camera.json", "poses.json", "scale.json",
-            "background.jpg", "background.jpeg", "background.png"})
+            "preview.ply", "background.jpg", "background.jpeg", "background.png"})
             (void)std::filesystem::remove_all(folder / name, ignored);
         if (created) (void)std::filesystem::remove(folder, ignored);
         throw;

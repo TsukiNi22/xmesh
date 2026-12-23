@@ -133,7 +133,38 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
 
     project.document().set("build.frame", frame);
     project.document().save();
-    if (!kept) xmesh::project::orient(project);
+    if (!kept) {
+        (void)std::filesystem::remove(project.splatFile()); // splats of other cameras would not fit
+        xmesh::project::orient(project);
+    }
+    return true;
+}
+
+bool xmesh::project::build_splats(xmesh::project::Project& project, const xmesh::project::Settings& settings,
+    x::app::JobControl& control, const xmesh::recon::Output& log, const xmesh::recon::Runner& runner)
+{
+    const xmesh::recon::Workspace space = project.workspace();
+    const std::unique_ptr<xmesh::recon::IEngine> splats = xmesh::recon::make_engine("brush", xmesh::project::toolbox(settings));
+    xmesh::recon::Options options;
+
+    // AliceVision has its own cameras: what COLMAP left of an earlier build is in another frame
+    if (!project.hasModel() || project.document().get("build.engine", "") == "alicevision" || !std::filesystem::is_directory(space.dense() / "images") || !std::filesystem::exists(space.text() / "images.txt"))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction,
+            "splats start from the cameras of the model: build it first, with the openmvs or colmap-dense engine");
+    options.splatSteps = settings.splatSteps;
+
+    const std::string inputs = "splats:" + std::to_string(project.document().get("build.frame", std::uint32_t{0}))
+        + ":" + project.document().get("build.inputs", "");
+
+    if (!xmesh::recon::run_steps(splats->plan(space, options), inputs, control, log, runner)) return false;
+
+    // Read before the copy: a file that is not splats never replaces the previous ones
+    (void)xmesh::io::load_splats(splats->result(space));
+
+    const std::filesystem::path partial = project.splatFile().string() + ".part";
+
+    (void)std::filesystem::copy_file(splats->result(space), partial, std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::rename(partial, project.splatFile());
     return true;
 }
 
@@ -187,6 +218,23 @@ void xmesh::project::set_marker(xmesh::project::Project& project, const double m
     declared.set("marker_mm", millimetres);
     declared.save();
     if (project.hasModel()) xmesh::project::orient(project);
+}
+
+_nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_splat_job(const std::filesystem::path& folder,
+    const xmesh::project::Settings& settings, x::app::JobListener listener, xmesh::recon::Output extra)
+{
+    const std::shared_ptr<xmesh::project::Project> project = std::make_shared<xmesh::project::Project>(folder);
+    const std::shared_ptr<x::app::TextLog> log = std::make_shared<x::app::TextLog>(project->logFile());
+    const x::app::JobWork work = [project, log, settings, extra](x::app::JobControl& control) {
+        const xmesh::recon::Output output = [&log, &extra](std::string_view text) {
+            log->write(text);
+            if (extra) extra(text);
+        };
+
+        (void)xmesh::project::build_splats(*project, settings, control, output);
+    };
+
+    return std::make_unique<x::app::Job>("splats " + project->name(), work, project->splatCheckpoint(), std::move(listener));
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_build_job(const std::filesystem::path& folder,

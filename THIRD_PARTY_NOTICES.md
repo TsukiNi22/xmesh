@@ -28,3 +28,4 @@ Not bundled: installed by the user, called by xmesh.
 | [OpenMVS](https://github.com/cdcseacave/openMVS) | mesh and texture | AGPL-3.0 |
 | [AliceVision](https://alicevision.org) | other engine | MPL-2.0 |
 | [FFmpeg](https://ffmpeg.org) | videos, cameras | LGPL-2.1 or later (GPL by build) |
+| [Brush](https://github.com/ArthurBrussee/brush) | gaussian splats | Apache-2.0 |

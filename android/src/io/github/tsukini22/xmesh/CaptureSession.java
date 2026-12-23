@@ -74,6 +74,26 @@ final class CaptureSession {
 		}
 	}
 
+	// The surface the depth sensor saw during this walk. Nothing seen: the file of an earlier walk goes, its frame being another
+	void writePreview(Preview preview) throws IOException {
+		File file = new File(this._folder, "preview.ply");
+
+		if (preview.empty()) {
+			if (file.exists() && !file.delete()) throw new IOException("old preview not removed");
+			return;
+		}
+
+		File partial = new File(file.getPath() + ".part");
+
+		try (FileOutputStream out = new FileOutputStream(partial)) {
+			preview.write(out);
+		} catch (IOException e) {
+			partial.delete();
+			throw e;
+		}
+		if (!partial.renameTo(file)) throw new IOException("preview not written");
+	}
+
 	// Saved as one .xcap, the folder removed once the archive is whole
 	String save(String mode, String device, String camera) throws IOException {
 		String created = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date());

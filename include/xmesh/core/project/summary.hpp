@@ -40,6 +40,7 @@ struct Summary {
     std::size_t photos = 0;
     bool built = false;
     bool edited = false; // cleaned or merged since it was built
+    bool splats = false; // gaussian splats were trained
     xmesh::scale::Estimate estimate;
     /* of the model, filled when asked and built */
     std::size_t vertices = 0;

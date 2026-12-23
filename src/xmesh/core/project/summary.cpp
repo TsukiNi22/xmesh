@@ -36,6 +36,7 @@ _nodiscard xmesh::project::Summary xmesh::project::summarize(const xmesh::projec
     summary.photos = xmesh::capture::list_images(capture).size();
     summary.built = project.hasModel();
     summary.edited = project.edited();
+    summary.splats = project.hasSplats();
     summary.estimate = project.estimate();
     if (!withModel || !summary.built) return summary;
 
@@ -55,6 +56,7 @@ _nodiscard x::app::Value xmesh::project::summary_json(const xmesh::project::Summ
         {"photos", summary.photos},
         {"built", summary.built},
         {"edited", summary.edited},
+        {"splats", summary.splats},
         {"scale", {
             {"source", xmesh::scale::source_name(summary.estimate.source)},
             {"factor", summary.estimate.factor},
@@ -88,6 +90,7 @@ _nodiscard std::string xmesh::project::summary_text(const xmesh::project::Summar
     std::string text = std::format("name: {}\nmode: {}\nphotos: {}\nmodel: {}\n", summary.name, summary.mode, summary.photos,
         summary.built ? (summary.edited ? "built, edited" : "built") : "not built");
 
+    if (summary.splats) text += "splats: trained\n";
     if (summary.vertices > 0) text += std::format("vertices: {}\ntriangles: {}\nsize: {}\n", summary.vertices, summary.triangles, xmesh::project::size_text(summary));
     if (!summary.scaled()) return text + "scale: unscaled\n";
     text += std::format("scale: {} ({} measure{}", xmesh::scale::source_name(summary.estimate.source), summary.estimate.measures,

@@ -58,7 +58,7 @@ TEST(Engines, Quality) {
 
 /* ------------------------------- Plans ------------------------------ */
 TEST(Engines, ByName) {
-    for (const char* name: {"colmap", "openmvs", "colmap-dense", "alicevision"})
+    for (const char* name: {"colmap", "openmvs", "colmap-dense", "alicevision", "brush"})
         EXPECT_EQ(xmesh::recon::make_engine(name, {})->name(), name);
     EXPECT_EQ(tests::tools::code_of([] {(void)xmesh::recon::make_engine("magic", {});}), utils::exception::InternalCode::InvalidArgument);
 }
@@ -107,6 +107,20 @@ TEST(Engines, ConfiguredPrograms) {
 
     tools.programs["colmap"] = "/opt/colmap";
     EXPECT_EQ(xmesh::recon::make_colmap_poses(tools)->plan(SPACE, {}).front().program, "/opt/colmap");
+}
+
+TEST(Engines, BrushTakesTheUndistortedDataset) {
+    xmesh::recon::Options options;
+
+    options.splatSteps = 500;
+
+    const std::vector<xmesh::recon::Step> steps = xmesh::recon::make_brush({})->plan(SPACE, options);
+
+    ASSERT_EQ(steps.size(), 1u);
+    EXPECT_EQ(steps[0].name, "brush-train");
+    EXPECT_TRUE(has(steps[0], SPACE.dense().string()));
+    EXPECT_TRUE(has(steps[0], "500"));
+    EXPECT_EQ(steps[0].output, SPACE.splat() / "splat.ply");
 }
 
 /* ------------------------- keep_largest_model ----------------------- */

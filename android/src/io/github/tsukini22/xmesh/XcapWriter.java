@@ -51,7 +51,7 @@ final class XcapWriter {
 		}
 	}
 
-	// folder: manifest.toml, camera.json, images/ and, when there are, poses.json and background.jpg.
+	// folder: manifest.toml, camera.json, images/ and, when there are, poses.json, background.jpg and preview.ply.
 	// The archive appears once it is whole
 	static void pack(File folder, File archive) throws IOException {
 		File partial = new File(archive.getPath() + ".part");
@@ -60,7 +60,7 @@ final class XcapWriter {
 			store(zip, new File(folder, "manifest.toml"), "manifest.toml");
 			store(zip, new File(folder, "camera.json"), "camera.json");
 
-			for (String name: new String[]{"poses.json", "background.jpg"}) {
+			for (String name: new String[]{"poses.json", "background.jpg", "preview.ply"}) {
 				File file = new File(folder, name);
 
 				if (file.isFile()) store(zip, file, name);

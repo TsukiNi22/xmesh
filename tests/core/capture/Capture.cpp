@@ -87,6 +87,16 @@ TEST_F(CaptureTest, PackedThenUnpacked) {
     EXPECT_EQ(tests::tools::content(read.images() / "a.jpg"), "photo");
 }
 
+TEST_F(CaptureTest, ThePreviewOfTheWalkComesAlong) {
+    tests::tools::put(this->_capture.images() / "a.jpg", "photo");
+    tests::tools::put(this->_capture.folder / "preview.ply", "ply");
+    xmesh::capture::pack_capture(this->_capture, this->_folder / "cup.xcap");
+
+    const xmesh::capture::Capture read = xmesh::capture::unpack_capture(this->_folder / "cup.xcap", this->_folder / "back");
+
+    EXPECT_EQ(tests::tools::content(read.folder / "preview.ply"), "ply");
+}
+
 TEST_F(CaptureTest, PackRefusals) {
     EXPECT_EQ(tests::tools::code_of([&] {xmesh::capture::pack_capture(this->_capture, this->_folder / "cup.xcap");}),
         utils::exception::InternalCode::Empty);

@@ -21,6 +21,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "xmesh/ui/gui/MainWindow.hpp"
 #include "x/ui/widgets/keyboard.hpp"
 #include "x/ui/widgets/controls.hpp"
@@ -153,6 +154,12 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     this->_background = x::ui::make_button(this->tr_("capture.background"));
     buttons->addWidget(this->_background);
     buttons->addWidget(build);
+    this->_train = x::ui::make_button(this->tr_("splats.train"));
+    this->_cloud = new QCheckBox(this->tr_("splats.show"));
+    buttons->addWidget(this->_train);
+    buttons->addWidget(this->_cloud);
+    QObject::connect(this->_train, &QPushButton::clicked, this, [this]() {this->train_();});
+    QObject::connect(this->_cloud, &QCheckBox::toggled, this, [this]() {this->show_(true);});
     QObject::connect(this->_background, &QPushButton::clicked, this, [this]() {this->background_();});
     QObject::connect(import, &QPushButton::clicked, this, [this]() {this->import_();});
     QObject::connect(record, &QPushButton::clicked, this, [this]() {this->record_();});
@@ -239,6 +246,7 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
         this->_built = summary.built;
         this->_edited = summary.edited;
         this->_turntable = summary.mode == "turntable";
+        this->_splats = summary.splats;
         if (summary.built) {
             QGuiApplication::setOverrideCursor(Qt::WaitCursor);
 
@@ -250,7 +258,10 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
             summary.size = xmesh::mesh::bounds(mesh).size();
             lines << QString::fromStdString(this->_texts.get("facts.model", {{"v", vertices}, {"t", triangles}}));
             if (summary.scaled()) lines << QString::fromStdString(xmesh::project::size_text(summary));
-            this->_view->setMesh(mesh, keep_camera);
+            if (summary.splats) lines << this->tr_("facts.splats");
+            if (summary.splats && this->_cloud->isChecked())
+                this->_view->setMesh(xmesh::io::splat_points(this->_project->loadSplats(), summary.scaled()), keep_camera);
+            else this->_view->setMesh(mesh, keep_camera);
         } else {
             lines << this->tr_("facts.nomodel");
         }
@@ -286,6 +297,8 @@ void xmesh::ui::MainWindow::state_(void)
     this->_edit->setEnabled(open && this->_built && !running); // one task at a time
     this->_revert->setVisible(open && this->_edited);
     this->_background->setVisible(open && this->_turntable);
+    this->_train->setEnabled(open && this->_built && !running);
+    this->_cloud->setVisible(open && this->_splats);
     this->_delete->setEnabled(open && !here);
     this->_progress->setVisible(running);
     this->_step->setVisible(running);

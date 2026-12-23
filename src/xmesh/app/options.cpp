@@ -28,7 +28,7 @@ _nodiscard const std::vector<std::string>& xmesh::app::command_names(void)
 {
     static const std::vector<std::string> names = {
         "new", "import", "capture", "cameras", "build", "scale", "export", "list", "show", "delete", "marker", "view",
-        "serve", "send", "jobs", "devices", "masks", "clean", "merge", "measure",
+        "serve", "send", "jobs", "devices", "masks", "clean", "merge", "measure", "splat",
     };
 
     return names;
@@ -73,6 +73,7 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setFlag("pieces", {"", "", "pieces", ""}, {}, "clean: remove the small loose pieces");
     parser.setFlag("holes", {"", "", "holes", ""}, {}, "clean: close the holes");
     parser.setFlag("smooth", {"", "", "smooth", ""}, {}, "clean: smooth the surface");
+    parser.setFlag("splats", {"", "", "splats", ""}, {}, "export: the gaussian splats instead of the mesh, a .splat always is");
     parser.setFlag("solid", {"", "", "solid", ""}, {}, "clean: closed solid for printing, the texture is lost");
     parser.setFlag("reset", {"", "", "reset", ""}, {}, "clean: back to the model of the build");
     parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
@@ -149,6 +150,7 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "holes") options.holes = true;
         else if (id == "smooth") options.smooth = true;
         else if (id == "solid") options.solid = true;
+        else if (id == "splats") options.splats = true;
         else if (id == "reset") options.reset = true;
         else if (id == "marker") options.marker = std::stod(value);
         else if (id == "interval") options.interval = std::stod(value);

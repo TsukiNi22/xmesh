@@ -43,6 +43,10 @@ _nodiscard xmesh::recon::Toolbox toolbox(const xmesh::project::Settings& setting
 bool build_model(xmesh::project::Project& project, const xmesh::project::Settings& settings, x::app::JobControl& control,
     const xmesh::recon::Output& log, const xmesh::recon::Runner& runner = xmesh::recon::run_program);
 
+// Gaussian splats from the cameras of the built model. false: cancelled.
+// Throws InvalidAction: the model is not built, or its engine has its own cameras. Throws Process, Crashed, Codec
+bool build_splats(xmesh::project::Project& project, const xmesh::project::Settings& settings, x::app::JobControl& control,
+    const xmesh::recon::Output& log, const xmesh::recon::Runner& runner = xmesh::recon::run_program);
 // Orientation and automatic scale (poses of the phone, else printed markers) from the cameras of the model
 void orient(xmesh::project::Project& project);
 // Side of the printed markers of the scene, then orient() when the model is built.
@@ -51,6 +55,9 @@ void set_marker(xmesh::project::Project& project, const double millimetres);
 // build_model() as a job with a checkpoint, the engines written in the build.log of the project.
 // `extra` also receives what they print
 _nodiscard std::unique_ptr<x::app::Job> make_build_job(const std::filesystem::path& folder, const xmesh::project::Settings& settings,
+    x::app::JobListener listener = {}, xmesh::recon::Output extra = {});
+// build_splats() the same way, with a checkpoint of its own
+_nodiscard std::unique_ptr<x::app::Job> make_splat_job(const std::filesystem::path& folder, const xmesh::project::Settings& settings,
     x::app::JobListener listener = {}, xmesh::recon::Output extra = {});
 
 } // namespace end

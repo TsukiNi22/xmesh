@@ -28,6 +28,11 @@
         "build.done": { en: "Model built", fr: "Modèle reconstruit" },
         "build.failed": { en: "Build failed: {error}", fr: "Échec de la reconstruction : {error}" },
         "build.cancelled": { en: "Build cancelled: the next one goes on from the last finished step.", fr: "Reconstruction annulée : la suivante reprend à la dernière étape finie." },
+        "splats.train": { en: "Train splats", fr: "Entraîner les splats" },
+        "splats.show": { en: "Show splat points", fr: "Voir les points des splats" },
+        "splats.done": { en: "Splats trained", fr: "Splats entraînés" },
+        "format.splat": { en: "Splats (.splat)", fr: "Splats (.splat)" },
+        "format.splat.ply": { en: "Splats (.ply)", fr: "Splats (.ply)" },
         "scale": { en: "Scale", fr: "Échelle" },
         "method.distance": { en: "Distance", fr: "Distance" },
         "method.reference": { en: "Object", fr: "Objet" },
@@ -85,7 +90,7 @@
     const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
     const $ = id => document.getElementById(id);
     const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null,
-        measuring: false, heightNext: false, height: null };
+        measuring: false, heightNext: false, height: null, cloud: false };
     let view = null;
 
     /* JSON of the server; an error answer is thrown with its text */
@@ -166,7 +171,7 @@
             if (project.edited) facts.push(x.i18n.t("edited"));
             facts.push(scaled ? `${x.i18n.t(`scaled.${project.scale.source}`)}` : x.i18n.t("unscaled"));
             if (scaled && project.scale.measures > 1) facts.push(x.i18n.t("gap", { mm: (project.scale.residual * 1000).toFixed(1) }));
-            if (scaled && sizeText()) facts.push(sizeText());
+            if (scaled && !state.cloud && sizeText()) facts.push(sizeText());
         }
         $("name").textContent = project.name;
         $("facts").textContent = facts.join(" · ");
@@ -176,6 +181,13 @@
         $("build").textContent = x.i18n.t(project.built ? "build.again" : "build");
         $("build").disabled = Boolean(running());
         $("cancel").hidden = !mine;
+        $("train").hidden = !project.built;
+        $("train").disabled = Boolean(running());
+        $("cloud").hidden = !project.splats;
+        $("cloud").setAttribute("aria-pressed", String(state.cloud));
+        for (const option of $("format").options)
+            option.disabled = option.value.startsWith("splat") && !project.splats;
+        if ($("format").selectedOptions[0].disabled) $("format").value = "glb";
         $("progress").textContent = "";
         if (mine) $("progress").textContent = `${state.build.step || ""} ${state.build.total ? `${state.build.done}/${state.build.total}` : ""}`;
         else if (running()) $("progress").textContent = x.i18n.t("build.other", { name: state.build.project });
@@ -314,7 +326,7 @@
             return;
         }
 
-        const response = await fetch(query("/api/model"));
+        const response = await fetch(query("/api/model", state.cloud ? { splats: 1 } : {}));
 
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
@@ -327,6 +339,7 @@
     async function open(name) {
         state.current = state.projects.find(project => project.name === name && !project.error) || null;
         forget();
+        state.cloud = false;
         drawList();
         if (state.current) state.current = await api(query("/api/project"));
         drawProject();
@@ -358,6 +371,19 @@
         if (state.current.built && !await x.confirm({ title: x.i18n.t("build.again"), text: x.i18n.t("build.confirm"), danger: true })) return;
         state.build = await post("/api/build");
         await follow();
+    }
+
+    async function train() {
+        state.build = await post("/api/splats");
+        await follow();
+    }
+
+    /* The centres of the splats in place of the mesh, and back */
+    async function toggleCloud() {
+        state.cloud = !state.cloud;
+        drawProject();
+        await loadModel(true);
+        drawProject();
     }
 
     function addSegment() {
@@ -440,6 +466,8 @@
 
         $("build").addEventListener("click", () => build().catch(failed));
         $("cancel").addEventListener("click", () => api("/api/cancel?name=", { method: "POST" }).catch(failed));
+        $("train").addEventListener("click", () => train().catch(failed));
+        $("cloud").addEventListener("click", () => toggleCloud().catch(failed));
         $("fit").addEventListener("click", () => view && view.fit());
         $("keep").addEventListener("click", addSegment);
         $("apply").addEventListener("click", () => applyScale().catch(failed));

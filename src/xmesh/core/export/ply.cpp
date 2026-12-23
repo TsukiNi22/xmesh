@@ -21,9 +21,11 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cstring>
+#include <cmath>
 
 namespace {
 
@@ -244,7 +246,65 @@ void read_faces(Body& body, const Element& element, xmesh::mesh::Mesh& mesh)
     }
 }
 
+// The values a splat is made of, in the order they are gathered
+constexpr std::array<std::string_view, 14> SPLAT = {"x", "y", "z", "f_dc_0", "f_dc_1", "f_dc_2", "opacity",
+    "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3"};
+
+// The stored values are the ones of the training: logit opacity, log sizes, unnormalized rotation
+xmesh::io::Splat decode_splat(const std::array<double, SPLAT.size()>& v)
+{
+    const double length = std::sqrt(v[10] * v[10] + v[11] * v[11] + v[12] * v[12] + v[13] * v[13]);
+    xmesh::io::Splat splat;
+
+    splat.position = {v[0], v[1], v[2]};
+    for (std::size_t i = 0; i < 3; ++i) {
+        splat.color[i] = std::clamp(0.5 + xmesh::io::HARMONIC * v[3 + i], 0.0, 1.0);
+        splat.scale[i] = std::exp(std::min(v[7 + i], 30.0));
+    }
+    splat.opacity = 1.0 / (1.0 + std::exp(-v[6]));
+    if (length > 0.0) splat.rotation = {v[10] / length, v[11] / length, v[12] / length, v[13] / length};
+    return splat;
+}
+
 } // namespace
+
+_nodiscard std::vector<xmesh::io::Splat> xmesh::io::read_splat_ply(std::string_view data)
+{
+    const Header header = read_header(data);
+    Body body(data.substr(header.body), header.ascii);
+    std::vector<xmesh::io::Splat> splats;
+
+    if (header.elements.empty() || header.elements.front().name != "vertex") malformed("no vertex element");
+
+    const Element& element = header.elements.front();
+    std::vector<std::size_t> slots; // of each property in SPLAT, SPLAT.size(): not used
+    std::size_t found = 0;
+
+    if (element.size > data.size()) malformed("element larger than the file");
+    for (const Property& property: element.properties) {
+        const std::size_t slot = static_cast<std::size_t>(std::find(SPLAT.begin(), SPLAT.end(), property.name) - SPLAT.begin());
+
+        if (property.list) malformed("not a splat file");
+        slots.push_back(slot);
+        if (slot < SPLAT.size()) ++found;
+    }
+    if (found < SPLAT.size()) malformed("not a splat file: properties are missing");
+    splats.reserve(element.size);
+    for (std::size_t i = 0; i < element.size; ++i) {
+        std::array<double, SPLAT.size()> values = {};
+
+        for (std::size_t p = 0; p < element.properties.size(); ++p) {
+            const double value = body.next(element.properties[p].type);
+
+            if (slots[p] < SPLAT.size()) values[slots[p]] = value;
+        }
+        // A training that diverged leaves a few entries without a number
+        if (std::all_of(values.begin(), values.end(), [](const double value) {return std::isfinite(value);}))
+            splats.push_back(decode_splat(values));
+    }
+    if (splats.empty()) throw utils::exception::ErrorException(utils::exception::InternalCode::Empty, "PLY: no splat");
+    return splats;
+}
 
 _nodiscard xmesh::mesh::Mesh xmesh::io::read_ply(std::string_view data, const xmesh::io::Sibling& sibling)
 {

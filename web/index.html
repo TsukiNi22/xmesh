@@ -28,6 +28,8 @@
                     <div class="row">
                         <button type="button" class="btn primary" id="build"></button>
                         <button type="button" class="btn" id="cancel" data-i18n="build.cancel" hidden>Cancel</button>
+                        <button type="button" class="btn" id="train" data-i18n="splats.train" hidden>Train splats</button>
+                        <button type="button" class="btn ghost" id="cloud" data-i18n="splats.show" aria-pressed="false" hidden>Show splat points</button>
                         <span class="muted" id="progress" role="status"></span>
                     </div>
                     <div class="viewer">
@@ -77,7 +79,7 @@
                         <section class="card">
                             <div class="card-head"><h2 data-i18n="export">Export</h2></div>
                             <div class="card-body stack">
-                                <label class="field"><span data-i18n="format">Format</span><select class="select" id="format"><option value="glb">GLB</option><option value="obj">OBJ</option><option value="ply">PLY</option><option value="stl">STL</option></select></label>
+                                <label class="field"><span data-i18n="format">Format</span><select class="select" id="format"><option value="glb">GLB</option><option value="obj">OBJ</option><option value="ply">PLY</option><option value="stl">STL</option><option value="splat" data-i18n="format.splat">Splats (.splat)</option><option value="splat-ply" data-i18n="format.splat.ply">Splats (.ply)</option></select></label>
                                 <label class="field"><span data-i18n="unit">Unit</span><select class="select" id="exportUnit"><option value="" data-i18n="unit.default">Of the format</option><option>m</option><option>cm</option><option>mm</option></select></label>
                                 <p class="note warn" id="unscaled" data-i18n="unscaled.warn" hidden></p>
                                 <div class="row"><a class="btn" id="download" data-i18n="download" download>Download</a></div>

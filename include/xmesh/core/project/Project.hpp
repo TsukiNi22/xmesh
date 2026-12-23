@@ -27,6 +27,7 @@ File Description:
     #include "../capture/Capture.hpp"      // xmesh::capture::Capture
     #include "../geometry/Vector.hpp"      // xmesh::geometry::Similarity
     #include "../recon/Engine.hpp"         // xmesh::recon::Workspace
+    #include "../export/splat.hpp"         // xmesh::io::Splat
     #include "../scale/scale.hpp"          // xmesh::scale::Estimate, Segment
     #include "../mesh/Mesh.hpp"            // xmesh::mesh::Mesh
     #include <string_view>                 // std::string_view
@@ -64,6 +65,9 @@ class Project {
         void saveModel(const xmesh::mesh::Mesh& mesh) const; // as the engines gave it, not transformed: the edits are dropped
         // The shown model after an edit, kept beside the one of the engines
         void saveEdited(const xmesh::mesh::Mesh& mesh) const;
+        /* splats */
+        // Placed as the model is (the edits of the mesh do not apply). Throws Read: not trained yet
+        _nodiscard std::vector<xmesh::io::Splat> loadSplats(void) const;
         // ------------ Function ---------- //
         /* files */
         _nodiscard inline xmesh::capture::Capture capture(void) const {return xmesh::capture::load_capture(this->captureFolder());}; // throws Read: no capture yet
@@ -71,16 +75,20 @@ class Project {
         _nodiscard inline bool hasModel(void) const {return std::filesystem::is_regular_file(this->modelFile());};
         _nodiscard inline bool edited(void) const   {return std::filesystem::is_regular_file(this->editedFile());};
         inline void revert(void) const              {(void)std::filesystem::remove_all(this->editedFile().parent_path());}; // back to the model of the engines
+        /* splats */
+        _nodiscard inline bool hasSplats(void) const {return std::filesystem::is_regular_file(this->splatFile());};
         /* getter */
-        _nodiscard inline const std::filesystem::path& folder(void) const  {return this->_folder;};
-        _nodiscard inline std::string name(void) const                     {return this->_folder.filename().string();};
-        _nodiscard inline std::filesystem::path captureFolder(void) const  {return this->_folder / "capture";};
-        _nodiscard inline std::filesystem::path workFolder(void) const     {return this->_folder / "work";};
-        _nodiscard inline std::filesystem::path modelFile(void) const      {return this->_folder / "model" / "model.obj";};
-        _nodiscard inline std::filesystem::path editedFile(void) const     {return this->_folder / "edited" / "model.obj";};
-        _nodiscard inline std::filesystem::path logFile(void) const        {return this->_folder / "build.log";};
-        _nodiscard inline std::filesystem::path checkpointFile(void) const {return this->_folder / "checkpoint.json";};
-        _nodiscard inline x::app::Document& document(void)                 {return this->_document;};
+        _nodiscard inline const std::filesystem::path& folder(void) const   {return this->_folder;};
+        _nodiscard inline std::string name(void) const                      {return this->_folder.filename().string();};
+        _nodiscard inline std::filesystem::path captureFolder(void) const   {return this->_folder / "capture";};
+        _nodiscard inline std::filesystem::path workFolder(void) const      {return this->_folder / "work";};
+        _nodiscard inline std::filesystem::path modelFile(void) const       {return this->_folder / "model" / "model.obj";};
+        _nodiscard inline std::filesystem::path editedFile(void) const      {return this->_folder / "edited" / "model.obj";};
+        _nodiscard inline std::filesystem::path splatFile(void) const       {return this->_folder / "model" / "splat.ply";};
+        _nodiscard inline std::filesystem::path logFile(void) const         {return this->_folder / "build.log";};
+        _nodiscard inline std::filesystem::path checkpointFile(void) const  {return this->_folder / "checkpoint.json";};
+        _nodiscard inline std::filesystem::path splatCheckpoint(void) const {return this->_folder / "splat.json";};
+        _nodiscard inline x::app::Document& document(void)                  {return this->_document;};
         // ---------- Constructor --------- //
         // Throws Read: no project in the folder. Throws Parser: damaged project.json
         explicit Project(const std::filesystem::path& folder);

@@ -57,5 +57,6 @@ _nodiscard std::unique_ptr<xmesh::recon::IEngine> xmesh::recon::make_engine(std:
     if (name == "openmvs") return xmesh::recon::make_openmvs(tools);
     if (name == "colmap-dense") return xmesh::recon::make_colmap_dense(tools);
     if (name == "alicevision") return xmesh::recon::make_alicevision(tools);
+    if (name == "brush") return xmesh::recon::make_brush(tools);
     throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "unknown engine: " + std::string(name));
 }

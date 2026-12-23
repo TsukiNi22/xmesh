@@ -72,6 +72,9 @@ _nodiscard std::vector<x::app::Finding> xmesh::app::diagnose(const xmesh::projec
 
         return program(settings.meshroom, "meshroom_batch", missing, "only for the alicevision engine");
     });
+    doctor.add("brush", [&settings]() {
+        return program(settings.brush, "brush", x::app::Health::Warning, "only to train gaussian splats");
+    });
     doctor.add("ffmpeg", [&settings]() {
         return program(settings.ffmpeg, "ffmpeg", x::app::Health::Warning, "needed to import videos and to use a camera");
     });

@@ -59,6 +59,7 @@ struct Options {
     bool holes = false;
     bool smooth = false;
     bool solid = false;
+    bool splats = false; // export the splats
     bool reset = false;
     /* serve, send, jobs */
     std::string code; // pairing code of the node

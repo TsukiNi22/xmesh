@@ -50,6 +50,7 @@ set(SRC
 
     ## Core (sub-part: export)
     core/export/formats.cpp
+    core/export/splat.cpp
 
     ## Core (sub-part: capture)
     core/capture/zip.cpp

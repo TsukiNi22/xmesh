@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/project/summary.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/core/capture/zip.hpp"
@@ -98,6 +99,14 @@ _nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& reques
     const xmesh::project::Project project = this->project_(request);
 
     if (!project.hasModel()) return failure(404, "not built yet");
+    // The centres of the splats, shown as a cloud of points
+    if (request.parameter("splats").has_value()) {
+        if (!project.hasSplats()) return failure(404, "no splats yet");
+
+        const bool scaled = project.estimate().source != xmesh::scale::Source::None;
+
+        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::splat_points(project.loadSplats(), scaled)), {}};
+    }
     return {200, "model/gltf-binary", xmesh::io::write_glb(project.loadModel()), {}};
 }
 
@@ -162,14 +171,15 @@ _nodiscard x::net::Response xmesh::ui::Api::measure_(const x::net::Request& requ
 
 _nodiscard x::net::Response xmesh::ui::Api::export_(const x::net::Request& request) const
 {
-    static constexpr std::array<std::string_view, 4> formats = {"glb", "obj", "ply", "stl"};
+    // "splat-ply": the splats as a PLY, the others are the mesh
+    static constexpr std::array<std::string_view, 6> formats = {"glb", "obj", "ply", "stl", "splat", "splat-ply"};
 
     const xmesh::project::Project project = this->project_(request);
     const std::string format = request.parameter("format").value_or("glb");
     const std::string asked = request.parameter("unit").value_or(this->_context.settings.unit);
     std::optional<xmesh::io::Unit> unit;
 
-    if (std::ranges::find(formats, format) == formats.end()) return failure(400, "format: glb, obj, ply or stl");
+    if (std::ranges::find(formats, format) == formats.end()) return failure(400, "format: glb, obj, ply, stl, splat or splat-ply");
     if (!asked.empty()) unit = xmesh::io::unit_named(asked);
     if (!project.hasModel()) return failure(404, "not built yet");
 
@@ -180,7 +190,15 @@ _nodiscard x::net::Response xmesh::ui::Api::export_(const x::net::Request& reque
     std::filesystem::remove_all(folder, error);
     x::app::make_private_folder(folder);
 
-    std::vector<std::filesystem::path> written = xmesh::io::save_mesh(project.loadModel(), folder / (project.name() + "." + format), unit, true);
+    std::vector<std::filesystem::path> written;
+
+    if (format.starts_with("splat")) {
+        written = {folder / (project.name() + (format == "splat" ? ".splat" : "-splats.ply"))};
+        xmesh::io::save_splats(project.loadSplats(), written.front(), true);
+    } else {
+        written = xmesh::io::save_mesh(project.loadModel(), folder / (project.name() + "." + format), unit, true);
+    }
+
     std::filesystem::path file = written.front();
 
     // OBJ comes with its material and textures: one archive to download
@@ -219,6 +237,19 @@ _nodiscard x::net::Response xmesh::ui::Api::build_(const x::net::Request& reques
     this->_job = xmesh::project::make_build_job(project.folder(), this->_context.settings);
     this->_building = project.name();
     this->_kind = "build";
+    this->_job->start();
+    return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::splats_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+
+    if (this->busy_("")) return failure(409, "another task is running");
+    if (!project.hasModel()) return failure(404, "not built yet");
+    this->_job = xmesh::project::make_splat_job(project.folder(), this->_context.settings);
+    this->_building = project.name();
+    this->_kind = "splats";
     this->_job->start();
     return this->state_();
 }
@@ -279,6 +310,7 @@ _nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& reques
     if (get && request.path == "/api/model") return this->model_(request);
     if (get && request.path == "/api/export") return this->export_(request);
     if (get && request.path == "/api/build") return this->state_();
+    if (post && request.path == "/api/splats") return this->splats_(request);
     if (post && request.path == "/api/build") return this->build_(request);
     if (post && request.path == "/api/scale") return this->scale_(request);
     if ((get || post) && request.path == "/api/measure") return this->measure_(request);

@@ -26,6 +26,7 @@ File Description:
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/recon/engines.hpp"
 #include "xmesh/core/vision/vision.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/platform/camera.hpp"
 #include "xmesh/app/commands.hpp"
@@ -151,6 +152,15 @@ static int command_build(const xmesh::app::Options& options, const xmesh::projec
     return OK;
 }
 
+static int command_splat(const xmesh::app::Options& options, const xmesh::project::Context& context)
+{
+    const xmesh::project::Project project = opened(options, context, "splat <name>");
+
+    if (!xmesh::ui::run_splats(context, project, context.settings)) return KO;
+    std::cout << project.splatFile().string() << std::endl;
+    return OK;
+}
+
 static int command_scale(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
     const std::string usage = "scale <name> --distance s | --reference card|a4 --corners p | --marker mm";
@@ -174,13 +184,20 @@ static int command_scale(const xmesh::app::Options& options, const xmesh::projec
 
 static int command_export(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
-    const std::string usage = "export <name> <file.glb|.obj|.ply|.stl|.xcap> [--unit m|cm|mm] [--force]";
+    const std::string usage = "export <name> <file.glb|.obj|.ply|.stl|.splat|.xcap> [--unit m|cm|mm] [--splats] [--force]";
     const std::filesystem::path file = target(options, 1, usage);
     const xmesh::project::Project project = opened(options, context, usage);
 
     // The capture itself, to carry it to another machine
     if (file.extension() == ".xcap") {
         xmesh::capture::pack_capture(project.capture(), file, options.force);
+        std::cout << file.string() << std::endl;
+        return OK;
+    }
+
+    // The gaussian splats, always in metres: a .splat is nothing else, a .ply must be asked for
+    if (options.splats || file.extension() == ".splat") {
+        xmesh::io::save_splats(project.loadSplats(), file, options.force);
         std::cout << file.string() << std::endl;
         return OK;
     }
@@ -321,6 +338,7 @@ _nodiscard int xmesh::app::execute(const xmesh::app::Options& options, xmesh::pr
     if (command == "capture") return command_capture(options, context);
     if (command == "cameras") return command_cameras(context);
     if (command == "build") return command_build(options, context);
+    if (command == "splat") return command_splat(options, context);
     if (command == "scale") return command_scale(options, context);
     if (command == "export") return command_export(options, context);
     if (command == "list") return command_list(options, context);

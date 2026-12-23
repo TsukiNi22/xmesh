@@ -84,3 +84,9 @@ TEST(Options, ThePointsOfAMeasure) {
     EXPECT_EQ(options.points, "0,0,0;1,0,0;1,0,1");
     EXPECT_EQ(options.height, "0,2,0");
 }
+
+TEST(Options, Splats) {
+    EXPECT_EQ(read({"splat", "cup"}).command, "splat");
+    EXPECT_TRUE(read({"export", "cup", "--splats"}).splats);
+    EXPECT_FALSE(read({"export", "cup"}).splats);
+}

@@ -21,6 +21,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "x/app/job/Job.hpp"
 #include "tools/TempDir.hpp"
 #include "tools/errors.hpp"
@@ -80,6 +81,25 @@ class BuildTest: public ::testing::Test {
             job.run();
             return job.status();
         };
+
+        // The trainer leaves one splat
+        x::app::JobStatus train_(xmesh::project::Project& project)
+        {
+            const xmesh::recon::Runner runner = [this](const xmesh::recon::Step& step, const std::stop_token&, const xmesh::recon::Output&) {
+                xmesh::io::Splat splat;
+
+                splat.opacity = 0.9;
+                this->_ran.push_back(step.name);
+                tests::tools::put(step.output, xmesh::io::write_splat_ply({splat}));
+                return 0;
+            };
+            x::app::Job job("splats", [&](x::app::JobControl& control) {
+                (void)xmesh::project::build_splats(project, this->_settings, control, [](std::string_view) { /* Nothing */ }, runner);
+            });
+
+            job.run();
+            return job.status();
+        };
 };
 
 /* ---------------------------- build_model --------------------------- */
@@ -115,4 +135,27 @@ TEST_F(BuildTest, MarkerSideIsAboveZero) {
     xmesh::project::Project project = this->create_({});
 
     EXPECT_EQ(tests::tools::code_of([&] {xmesh::project::set_marker(project, 0);}), utils::exception::InternalCode::InvalidArgument);
+}
+
+/* --------------------------- build_splats --------------------------- */
+TEST_F(BuildTest, SplatsNeedABuiltModel) {
+    xmesh::project::Project project = this->create_({"a.jpg", "b.jpg", "c.jpg"});
+
+    EXPECT_EQ(this->train_(project).state, x::app::JobState::Failed);
+    EXPECT_TRUE(this->_ran.empty());
+}
+
+TEST_F(BuildTest, SplatsFromTheCamerasOfTheModel) {
+    xmesh::project::Project project = this->create_({"a.jpg", "b.jpg", "c.jpg"});
+
+    (void)this->build_(project);
+    std::filesystem::create_directories(project.workspace().dense() / "images"); // what the undistortion leaves
+    this->_ran.clear();
+
+    const x::app::JobStatus status = this->train_(project);
+
+    ASSERT_EQ(status.state, x::app::JobState::Done) << status.error;
+    EXPECT_EQ(this->_ran, (std::vector<std::string>{"brush-train"}));
+    EXPECT_TRUE(project.hasSplats());
+    EXPECT_EQ(project.loadSplats().size(), 1u);
 }

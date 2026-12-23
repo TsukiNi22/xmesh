@@ -21,6 +21,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/export/splat.hpp"
 #include "xmesh/ui/gui/MainWindow.hpp"
 #include "x/ui/widgets/controls.hpp"
 #include <QFileDialog>
@@ -48,16 +49,31 @@ void xmesh::ui::MainWindow::save_(void)
 
     QString filter;
     QString file = QFileDialog::getSaveFileName(this, this->tr_("export.button"),
-        QString::fromStdString(this->_project->name()), "GLB (*.glb);;OBJ (*.obj);;PLY (*.ply);;STL (*.stl)",
+        QString::fromStdString(this->_project->name()),
+        "GLB (*.glb);;OBJ (*.obj);;PLY (*.ply);;STL (*.stl);;SPLAT (*.splat);;Splats PLY (*.ply)",
         &filter, QFileDialog::DontConfirmOverwrite); // asked below: an OBJ is several files
 
     if (file.isEmpty()) return;
-    if (QFileInfo(file).suffix().isEmpty()) file += "." + filter.section(' ', 0, 0).toLower();
+    if (QFileInfo(file).suffix().isEmpty())
+        file += filter.startsWith("Splats") ? QString(".ply") : "." + filter.section(' ', 0, 0).toLower();
 
-    this->guard_([this, &file]() {
+    const bool splats = filter.startsWith("Splats") || QFileInfo(file).suffix() == "splat";
+
+    this->guard_([this, &file, splats]() {
         const std::optional<xmesh::io::Unit> unit = this->_unit == "auto"
             ? std::nullopt : std::optional{xmesh::io::unit_named(this->_unit.toStdString())};
         const std::filesystem::path target = file.toStdString();
+
+        if (splats) {
+            const std::vector<xmesh::io::Splat> trained = this->_project->loadSplats();
+
+            if (std::filesystem::exists(target)
+                && !x::ui::confirm(this, this->_texts, this->tr_("export.button"), this->tr_("export.replace"), true)) return;
+            xmesh::io::save_splats(trained, target, true);
+            this->say_(QString::fromStdString(this->_texts.get("export.done", {{"n", "1"}})));
+            return;
+        }
+
         const xmesh::mesh::Mesh mesh = this->_project->loadModel();
         std::vector<std::filesystem::path> written;
 
