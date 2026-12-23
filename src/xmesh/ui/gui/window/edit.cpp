@@ -101,30 +101,35 @@ void xmesh::ui::MainWindow::clean_(void)
     });
 }
 
+_nodiscard std::optional<xmesh::project::Project> xmesh::ui::MainWindow::pickOther_(const QString& title, const QString& prompt)
+{
+    QStringList others;
+    bool accepted = false;
+
+    for (const std::string& name: xmesh::project::list_projects(this->_context.root())) {
+        if (name != this->_project->name() && xmesh::project::open_project(this->_context.root(), name).hasModel())
+            others << QString::fromStdString(name);
+    }
+    if (others.isEmpty()) {
+        this->say_(this->tr_("pick.none"), x::ui::Tone::Warn);
+        return std::nullopt;
+    }
+
+    const QString name = QInputDialog::getItem(this, title, prompt, others, 0, false, &accepted);
+
+    if (!accepted) return std::nullopt;
+    return xmesh::project::open_project(this->_context.root(), name.toStdString());
+}
+
 void xmesh::ui::MainWindow::merge_(void)
 {
     if (!this->_project || this->_job) return;
 
     this->guard_([this]() {
-        QStringList others;
-        bool accepted = false;
+        const std::optional<xmesh::project::Project> other = this->pickOther_(this->tr_("edit.merge"), this->tr_("edit.merge.pick"));
 
-        for (const std::string& name: xmesh::project::list_projects(this->_context.root())) {
-            if (name != this->_project->name() && xmesh::project::open_project(this->_context.root(), name).hasModel())
-                others << QString::fromStdString(name);
-        }
-        if (others.isEmpty()) {
-            this->say_(this->tr_("edit.merge.none"), x::ui::Tone::Warn);
-            return;
-        }
-
-        const QString name = QInputDialog::getItem(this, this->tr_("edit.merge"), this->tr_("edit.merge.pick"), others, 0, false, &accepted);
-
-        if (!accepted) return;
-
-        const xmesh::project::Project other = xmesh::project::open_project(this->_context.root(), name.toStdString());
-
-        this->start_(this->_project->name(), xmesh::project::make_merge_job(this->_project->folder(), other.folder()),
+        if (!other) return;
+        this->start_(this->_project->name(), xmesh::project::make_merge_job(this->_project->folder(), other->folder()),
             [this]() {this->say_(this->tr_("edit.merge.done"));});
     });
 }
@@ -134,6 +139,7 @@ void xmesh::ui::MainWindow::revert_(void)
     if (!this->_project || this->_job) return;
 
     this->guard_([this]() {
+        this->_comparison.reset(); // it was made on the model that is left
         this->_project->revert();
         this->_points.clear();
         this->show_(true);

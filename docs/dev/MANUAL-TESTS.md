@@ -46,3 +46,7 @@ What no unit test covers. None was done yet.
 ## Measures
 - Window and web viewer: points around a table top (length, perimeter, area), one above it (height, volume), "Whole model" on an open and on a closed model
 - Compare three measures with a tape and write the gap down
+
+## Floor plan and comparison
+- `xmesh plan` of a scanned room, SVG and PDF: printed at 100 %, the scale bar and two walls match the tape; a cut through furniture, then one above it
+- Scan a room twice, move a chair and remove a box between them, `xmesh compare`: the chair and the box are red, the walls green; same from the Qt window and the web viewer

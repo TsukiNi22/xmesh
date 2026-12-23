@@ -186,6 +186,8 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     column->addWidget(this->_measure);
     this->_edit = this->editPanel_();
     column->addWidget(this->_edit);
+    this->_compare = this->comparePanel_();
+    column->addWidget(this->_compare);
     this->_export = this->exportPanel_();
     column->addWidget(this->_export);
     this->_delete = x::ui::make_button(this->tr_("project.delete"), x::ui::ButtonKind::Danger);
@@ -232,6 +234,8 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
     this->_view->setMesh(std::nullopt);
     this->_points.clear(); // picked on the model that was shown
     this->marks_();
+    this->_sides->setVisible(false);
+    this->_differences->setVisible(false);
     this->_title->setText("xmesh");
     this->_facts->setText(this->tr_("app.pick"));
     this->state_();
@@ -259,7 +263,8 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
             lines << QString::fromStdString(this->_texts.get("facts.model", {{"v", vertices}, {"t", triangles}}));
             if (summary.scaled()) lines << QString::fromStdString(xmesh::project::size_text(summary));
             if (summary.splats) lines << this->tr_("facts.splats");
-            if (summary.splats && this->_cloud->isChecked())
+            if (this->showDifferences_(keep_camera)) {/* The colored scan is shown */}
+            else if (summary.splats && this->_cloud->isChecked())
                 this->_view->setMesh(xmesh::io::splat_points(this->_project->loadSplats(), summary.scaled()), keep_camera);
             else this->_view->setMesh(mesh, keep_camera);
         } else {
@@ -295,6 +300,7 @@ void xmesh::ui::MainWindow::state_(void)
     this->_export->setEnabled(open && this->_built && !here);
     this->_measure->setEnabled(open && this->_built && !here);
     this->_edit->setEnabled(open && this->_built && !running); // one task at a time
+    this->_compare->setEnabled(open && this->_built && !running);
     this->_revert->setVisible(open && this->_edited);
     this->_background->setVisible(open && this->_turntable);
     this->_train->setEnabled(open && this->_built && !running);

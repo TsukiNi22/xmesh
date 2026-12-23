@@ -102,6 +102,7 @@ void xmesh::ui::MainWindow::remove_(void)
 
     this->guard_([this, &name]() {
         xmesh::project::remove_project(this->_context.root(), name);
+        this->_comparison.reset(); // the name may be taken again
         this->_project.reset();
         this->_points.clear();
         this->show_(false);

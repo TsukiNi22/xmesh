@@ -353,5 +353,7 @@ _nodiscard int xmesh::app::execute(const xmesh::app::Options& options, xmesh::pr
     if (command == "masks") return xmesh::app::command_masks(options, context);
     if (command == "clean") return xmesh::app::command_clean(options, context);
     if (command == "merge") return xmesh::app::command_merge(options, context);
+    if (command == "plan") return xmesh::app::command_plan(options, context);
+    if (command == "compare") return xmesh::app::command_compare(options, context);
     return open_interface(options, context);
 }

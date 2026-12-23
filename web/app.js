@@ -82,6 +82,22 @@
         "merge.other": { en: "Second pass", fr: "Deuxième passe" },
         "merge.apply": { en: "Merge it", fr: "Fusionner" },
         "merge.done": { en: "Passes merged", fr: "Passes fusionnées" },
+        "compare": { en: "Compare two scans", fr: "Comparer deux scans" },
+        "compare.hint": { en: "Green: unchanged within the tolerance. Red: differs. What only one scan saw counts as a difference.", fr: "Vert : inchangé à la tolérance près. Rouge : différent. Ce qu'un seul scan a vu compte comme une différence." },
+        "compare.other": { en: "Second scan", fr: "Second scan" },
+        "compare.tolerance": { en: "Tolerance (mm, empty: automatic)", fr: "Tolérance (mm, vide : automatique)" },
+        "compare.apply": { en: "Compare", fr: "Comparer" },
+        "compare.changed": { en: "Show what is new", fr: "Voir ce qui est nouveau" },
+        "compare.missing": { en: "Show what is gone", fr: "Voir ce qui manque" },
+        "compare.done": { en: "Scans compared", fr: "Scans comparés" },
+        "compare.alignment": { en: "Alignment", fr: "Alignement" },
+        "compare.alignment.value": { en: "gap {gap}, {share} % seen by both", fr: "écart {gap}, {share} % vus par les deux" },
+        "compare.limit": { en: "Tolerance", fr: "Tolérance" },
+        "compare.new": { en: "New or moved", fr: "Nouveau ou déplacé" },
+        "compare.gone": { en: "Gone or unseen", fr: "Disparu ou non vu" },
+        "compare.value": { en: "{within} % within tolerance, median {median}, 95 % under {high}, largest {largest}", fr: "{within} % dans la tolérance, médiane {median}, 95 % sous {high}, au plus {largest}" },
+        "plan": { en: "Floor plan", fr: "Plan" },
+        "plan.cut": { en: "Height of the cut above the floor (m, empty: automatic)", fr: "Hauteur de coupe au-dessus du sol (m, vide : automatique)" },
         "task.failed": { en: "Failed: {error}", fr: "Échec : {error}" },
         "task.cancelled": { en: "Cancelled, the model is unchanged.", fr: "Annulé, le modèle est inchangé." },
         "edited": { en: "edited", fr: "modifié" },
@@ -90,7 +106,8 @@
     const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
     const $ = id => document.getElementById(id);
     const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null,
-        measuring: false, heightNext: false, height: null, cloud: false };
+        measuring: false, heightNext: false, height: null, cloud: false,
+        comparison: null, shown: null };
     let view = null;
 
     /* JSON of the server; an error answer is thrown with its text */
@@ -197,6 +214,80 @@
         $("download").href = query("/api/export", { format: $("format").value, unit: $("exportUnit").value });
         drawScale();
         drawClean();
+        drawCompare();
+        drawPlan();
+    }
+
+    const lengthText = (value, scaled) => {
+        if (!scaled) return value.toFixed(3);
+        return value >= 1 ? `${value.toFixed(2)} m` : `${(value * 100).toFixed(1)} cm`;
+    };
+
+    function drawCompare() {
+        const project = state.current;
+        const others = state.projects.filter(other => other.built && other.name !== project.name);
+        const chosen = $("against").value;
+        const found = state.comparison;
+        const items = [];
+
+        $("comparing").hidden = !project.built || others.length === 0;
+        $("against").replaceChildren(...others.map(other => x.h("option", { value: other.name, text: other.name })));
+        if (others.some(other => other.name === chosen)) $("against").value = chosen;
+        $("compare").disabled = Boolean(running());
+        for (const [id, side] of [["showChanged", "changed"], ["showMissing", "missing"]]) {
+            $(id).hidden = !found;
+            $(id).setAttribute("aria-pressed", String(state.shown === side));
+        }
+        if (found) {
+            const figures = side => {
+                const values = Object.fromEntries(["median", "high", "largest"].map(key => [key, lengthText(side[key], found.scaled)]));
+
+                return x.i18n.t("compare.value", Object.assign({ within: Math.round(side.within * 100) }, values));
+            };
+            const rows = [
+                ["compare.alignment", x.i18n.t("compare.alignment.value", { gap: lengthText(found.rms, found.scaled), share: Math.round(found.overlap * 100) })],
+                ["compare.limit", lengthText(found.tolerance, found.scaled)],
+                ["compare.new", figures(found.changed)],
+                ["compare.gone", figures(found.missing)],
+            ];
+
+            for (const [name, value] of rows) items.push(x.h("dt", { text: x.i18n.t(name) }), x.h("dd", { text: value }));
+        }
+        $("differences").replaceChildren(...items);
+    }
+
+    function drawPlan() {
+        const cut = Number($("cut").value);
+
+        $("planning").hidden = !state.current.built;
+        for (const [id, format] of [["planSvg", "svg"], ["planPdf", "pdf"]])
+            $(id).href = query("/api/plan", cut > 0 ? { format, cut } : { format });
+    }
+
+    async function compare() {
+        const tolerance = Number($("tolerance").value);
+        const more = { other: $("against").value };
+
+        if (tolerance > 0) more.tolerance = tolerance / 1000;
+        state.build = await api(query("/api/compare", more), { method: "POST", body: "" });
+        await follow();
+    }
+
+    /* The figures and the coloured copies of the comparison that just ended */
+    async function showComparison(other) {
+        state.comparison = await api(query("/api/comparison", { other }));
+        state.shown = "changed";
+        drawProject();
+        await loadModel(false);
+        drawProject();
+    }
+
+    async function toggleDifferences(side) {
+        state.shown = state.shown === side ? null : side;
+        state.cloud = false;
+        drawProject();
+        await loadModel(true);
+        drawProject();
     }
 
     function showFigures(lines, scaled, note) {
@@ -309,6 +400,9 @@
         state.points = [];
         state.segments = [];
         state.height = null;
+        /* A comparison is of the model as it was */
+        state.comparison = null;
+        state.shown = null;
         showFigures([], true);
     }
 
@@ -326,7 +420,11 @@
             return;
         }
 
-        const response = await fetch(query("/api/model", state.cloud ? { splats: 1 } : {}));
+        let more = state.cloud ? { splats: 1 } : {};
+
+        if (state.shown) more = Object.assign({ compare: state.comparison.other }, state.shown === "missing" ? { missing: 1 } : {});
+
+        const response = await fetch(query("/api/model", more));
 
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
@@ -362,7 +460,12 @@
             else if (state.build.state === "failed") x.toast(x.i18n.t(built ? "build.failed" : "task.failed", { error: state.build.error }), "danger", 10000);
             else x.toast(x.i18n.t(built ? "build.cancelled" : "task.cancelled"));
             state.projects = await api("/api/projects");
-            if (state.current && state.current.name === state.build.project) await open(state.current.name);
+            if (state.current && state.current.name === state.build.project) {
+                const other = $("against").value;
+
+                await open(state.current.name);
+                if (state.build.kind === "compare" && state.build.state === "done" && other) await showComparison(other);
+            }
         }
         drawProject();
     }
@@ -381,6 +484,7 @@
     /* The centres of the splats in place of the mesh, and back */
     async function toggleCloud() {
         state.cloud = !state.cloud;
+        state.shown = null;
         drawProject();
         await loadModel(true);
         drawProject();
@@ -482,6 +586,10 @@
         $("whole").addEventListener("click", () => whole().catch(failed));
         $("clean").addEventListener("click", () => clean().catch(failed));
         $("merge").addEventListener("click", () => merge().catch(failed));
+        $("compare").addEventListener("click", () => compare().catch(failed));
+        $("showChanged").addEventListener("click", () => toggleDifferences("changed").catch(failed));
+        $("showMissing").addEventListener("click", () => toggleDifferences("missing").catch(failed));
+        $("cut").addEventListener("input", () => state.current && drawPlan());
         $("revert").addEventListener("click", () => revert().catch(failed));
         $("side").addEventListener("input", () => state.current && drawScale());
         for (const id of ["format", "exportUnit"]) $(id).addEventListener("change", () => state.current && drawProject());

@@ -21,11 +21,14 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/project/compare.hpp"
+#include "xmesh/core/mesh/floorplan.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/capture/import.hpp"
 #include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/mesh/measure.hpp"
 #include "xmesh/core/project/edit.hpp"
+#include "xmesh/core/export/plan.hpp"
 #include "xmesh/ui/tty/tty.hpp"
 #include <iostream>
 #include <charconv>
@@ -118,6 +121,29 @@ static void measure_model(const xmesh::project::Project& project)
     if (!scaled) std::cout << "the model is unscaled" << std::endl;
 }
 
+static void floor_plan(const xmesh::project::Project& project)
+{
+    const std::optional<std::string> file = ask("plan to write (.svg or .pdf)");
+
+    if (!file || file->empty()) return;
+    xmesh::io::save_plan(xmesh::mesh::floor_plan(project.loadModel()), *file);
+    std::cout << "wrote " << *file << std::endl;
+}
+
+static void compare_scans(const xmesh::project::Context& context, const xmesh::project::Project& project)
+{
+    const std::optional<std::string> name = ask("project of the second scan");
+
+    if (!name || name->empty()) return;
+
+    const xmesh::project::Project other = xmesh::project::open_project(context.root(), *name);
+    const xmesh::project::Comparison comparison = xmesh::project::compare(project, other);
+
+    for (const auto &[line, text]: xmesh::project::comparison_lines(comparison))
+        std::cout << line << ": " << text << std::endl;
+    std::cout << "coloured copies in " << project.compareFolder().string() << std::endl;
+}
+
 // Returns when the project is left or deleted
 static void project_menu(const xmesh::project::Context& context, const std::string& name)
 {
@@ -125,7 +151,8 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
         const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
 
         std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
-            << "i import  c capture  b build  g splats  l clean up  s show sizes  m measure  e export  d delete  q back" << std::endl;
+            << "i import  c capture  b build  g splats  l clean up  s show sizes  m measure  p floor plan  o compare  e export  d delete  q back"
+            << std::endl;
 
         const std::optional<std::string> choice = ask(name);
 
@@ -138,6 +165,8 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
             else if (*choice == "l") clean_model(project);
             else if (*choice == "s") std::cout << xmesh::project::summary_text(xmesh::project::summarize(project, true));
             else if (*choice == "m") measure_model(project);
+            else if (*choice == "p") floor_plan(project);
+            else if (*choice == "o") compare_scans(context, project);
             else if (*choice == "e") export_model(context, project);
             else if (*choice == "d" && ask("delete " + name + " and everything in it? [y/N]") == "y") {
                 xmesh::project::remove_project(context.root(), name);

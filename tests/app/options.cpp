@@ -90,3 +90,15 @@ TEST(Options, Splats) {
     EXPECT_TRUE(read({"export", "cup", "--splats"}).splats);
     EXPECT_FALSE(read({"export", "cup"}).splats);
 }
+
+TEST(Options, FloorPlanAndComparison) {
+    const xmesh::app::Options plan = read({"plan", "room", "room.pdf", "--cut", "1.1m"});
+    const xmesh::app::Options compare = read({"compare", "room", "later", "--tolerance", "20mm"});
+
+    EXPECT_EQ(plan.command, "plan");
+    EXPECT_EQ(plan.targets, (std::vector<std::string>{"room", "room.pdf"}));
+    EXPECT_EQ(plan.cut, "1.1m");
+    EXPECT_EQ(compare.command, "compare");
+    EXPECT_EQ(compare.targets, (std::vector<std::string>{"room", "later"}));
+    EXPECT_EQ(compare.tolerance, "20mm");
+}

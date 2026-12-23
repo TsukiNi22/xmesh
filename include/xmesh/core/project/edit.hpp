@@ -25,7 +25,7 @@ File Description:
     #include <utils/utils.hpp>           // _nodiscard
     #include "x/app/settings/access.hpp" // x::app::Value
     #include "../geometry/Vector.hpp"    // xmesh::geometry::Vec3
-    #include "../mesh/topology.hpp"      // xmesh::mesh::Health, Bounds
+    #include "../mesh/topology.hpp"      // xmesh::mesh::Health, Bounds, Mesh
     #include "x/app/job/Job.hpp"         // x::app::Job, x::app::JobListener
     #include "Project.hpp"               // xmesh::project::Project
     #include <string_view>               // std::string_view
@@ -67,6 +67,12 @@ struct CleanReport {
     std::vector<std::string> notes; // what each step did
 };
 
+// How one pass was moved onto the other
+struct Fit {
+    double rms = 0.0; // gap between the two passes, 0 = only the points given
+    double overlap = 0.0;
+};
+
 struct MergeReport {
     double rms = 0.0; // gap between the two passes, 0 = only the points given
     double overlap = 0.0;
@@ -83,6 +89,10 @@ _nodiscard xmesh::project::CleanRequest clean_request(const x::app::Value& value
 // A stop requested: nothing is saved
 xmesh::project::CleanReport clean(const xmesh::project::Project& project, const xmesh::project::CleanRequest& request,
     const xmesh::project::EditProgress& progress = {}, const std::stop_token& stop = {});
+// Moves `moving` onto `fixed`: the pairs of points, when given, are where the fit starts. Passes that both have a real
+// scale are only moved, never resized. Throws InvalidArgument: less than 3 pairs, or the passes do not fit
+xmesh::project::Fit align_pass(xmesh::mesh::Mesh& moving, const xmesh::mesh::Mesh& fixed,
+    std::span<const xmesh::geometry::Vec3> points = {}, std::span<const xmesh::geometry::Vec3> onto = {});
 // Adds to `project` what `other` saw and it did not. `points` of `other` are the same places as `onto` of `project`
 // (3 or more, or none). Throws InvalidArgument: the passes do not fit. A stop requested: nothing is saved
 xmesh::project::MergeReport merge(const xmesh::project::Project& project, const xmesh::project::Project& other,

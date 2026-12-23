@@ -21,11 +21,14 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/project/compare.hpp"
+#include "xmesh/core/mesh/floorplan.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/core/mesh/measure.hpp"
+#include "xmesh/core/export/plan.hpp"
 #include "xmesh/core/capture/zip.hpp"
 #include "xmesh/core/scale/scale.hpp"
 #include "x/app/paths/files.hpp"
@@ -33,8 +36,10 @@ File Description:
 #include <system_error>
 #include <filesystem>
 #include <algorithm>
+#include <charconv>
 #include <optional>
 #include <array>
+#include <cmath>
 
 // Exports are read back to be sent: a bigger one is taken from the command line
 static constexpr std::size_t EXPORT_LIMIT = 1024UL * 1024 * 1024;
@@ -42,6 +47,21 @@ static constexpr std::size_t EXPORT_LIMIT = 1024UL * 1024 * 1024;
 static x::net::Response failure(const int status, const std::string& text)
 {
     return x::net::Response::json({{"error", text}}, status);
+}
+
+// A length in metres of the query, nullopt: not given
+static std::optional<double> length_of(const x::net::Request& request, const std::string& name)
+{
+    const std::string text = request.parameter(name).value_or("");
+    double value = 0.0;
+
+    if (text.empty()) return std::nullopt;
+
+    const std::from_chars_result result = std::from_chars(text.data(), text.data() + text.size(), value);
+
+    if (result.ec != std::errc() || result.ptr != text.data() + text.size() || !std::isfinite(value) || !(value > 0))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, name + " is a length above 0, in metres");
+    return value;
 }
 
 static xmesh::geometry::Vec3 point_of(const x::app::Value& value)
@@ -99,6 +119,17 @@ _nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& reques
     const xmesh::project::Project project = this->project_(request);
 
     if (!project.hasModel()) return failure(404, "not built yet");
+    // A coloured copy of the last comparison with that scan
+    if (request.parameter("compare").has_value()) {
+        const std::string other = request.parameter("compare").value_or("");
+
+        if (!xmesh::project::valid_name(other)) return failure(400, "not a project name");
+
+        const std::filesystem::path file = project.compareFolder() / (other + (request.parameter("missing") ? "-missing.ply" : ".ply"));
+
+        if (!std::filesystem::is_regular_file(file)) return failure(404, "not compared yet");
+        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::load_mesh(file)), {}};
+    }
     // The centres of the splats, shown as a cloud of points
     if (request.parameter("splats").has_value()) {
         if (!project.hasSplats()) return failure(404, "no splats yet");
@@ -291,6 +322,54 @@ _nodiscard x::net::Response xmesh::ui::Api::merge_(const x::net::Request& reques
     return this->state_();
 }
 
+_nodiscard x::net::Response xmesh::ui::Api::compare_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+    const std::string other = request.parameter("other").value_or("");
+    const std::optional<double> tolerance = length_of(request, "tolerance");
+
+    if (this->busy_("")) return failure(409, "another task is running");
+    if (!xmesh::project::valid_name(other)) return failure(400, "not a project name");
+
+    const xmesh::project::Project second = xmesh::project::open_project(this->_context.root(), other);
+
+    if (!project.hasModel() || !second.hasModel()) return failure(404, "both projects need a model");
+    this->_job = xmesh::project::make_compare_job(project.folder(), second.folder(), tolerance);
+    this->_building = project.name();
+    this->_kind = "compare";
+    this->_job->start();
+    return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::comparison_(const x::net::Request& request) const
+{
+    const xmesh::project::Project project = this->project_(request);
+    const std::string other = request.parameter("other").value_or("");
+
+    if (!xmesh::project::valid_name(other)) return failure(400, "not a project name");
+
+    const std::optional<std::string> data = x::app::read_file(project.compareFolder() / (other + ".json"), EXPORT_LIMIT);
+
+    if (!data) return failure(404, "not compared yet");
+    return {200, "application/json", *data, {}};
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::plan_(const x::net::Request& request) const
+{
+    const xmesh::project::Project project = this->project_(request);
+    const std::string format = request.parameter("format").value_or("svg");
+    const std::optional<double> cut = length_of(request, "cut");
+
+    if (format != "svg" && format != "pdf") return failure(400, "format: svg or pdf");
+    if (!project.hasModel()) return failure(404, "not built yet");
+
+    const xmesh::mesh::FloorPlan plan = xmesh::mesh::floor_plan(project.loadModel(), cut);
+
+    return {200, format == "svg" ? "image/svg+xml" : "application/pdf",
+        format == "svg" ? xmesh::io::write_plan_svg(plan) : xmesh::io::write_plan_pdf(plan),
+        {{"Content-Disposition", "attachment; filename=\"" + project.name() + "-plan." + format + "\""}}};
+}
+
 _nodiscard x::net::Response xmesh::ui::Api::revert_(const x::net::Request& request)
 {
     const xmesh::project::Project project = this->project_(request);
@@ -316,6 +395,9 @@ _nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& reques
     if ((get || post) && request.path == "/api/measure") return this->measure_(request);
     if (post && request.path == "/api/clean") return this->clean_(request);
     if (post && request.path == "/api/merge") return this->merge_(request);
+    if (post && request.path == "/api/compare") return this->compare_(request);
+    if (get && request.path == "/api/comparison") return this->comparison_(request);
+    if (get && request.path == "/api/plan") return this->plan_(request);
     if (post && request.path == "/api/revert") return this->revert_(request);
     if (post && request.path == "/api/cancel") {
         if (this->_job) this->_job->cancel();

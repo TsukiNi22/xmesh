@@ -3,7 +3,7 @@ set(TARGET xmesh)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 1.1.0 LANGUAGES CXX)
+project(${TARGET} VERSION 1.2.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -113,6 +113,8 @@ set(SRC_SHARED
     src/xmesh/core/mesh/solid.cpp
     src/xmesh/core/mesh/merge.cpp
     src/xmesh/core/mesh/measure.cpp
+    src/xmesh/core/mesh/floorplan.cpp
+    src/xmesh/core/mesh/compare.cpp
 
     ## Core (sub-part: export)
     src/xmesh/core/export/files.cpp
@@ -120,6 +122,7 @@ set(SRC_SHARED
     src/xmesh/core/export/obj.cpp
     src/xmesh/core/export/ply.cpp
     src/xmesh/core/export/splat.cpp
+    src/xmesh/core/export/plan.cpp
 
     ## Core (sub-part: capture)
     src/xmesh/core/capture/zip.cpp
@@ -146,6 +149,7 @@ set(SRC_SHARED
     src/xmesh/core/project/Project.cpp
     src/xmesh/core/project/build.cpp
     src/xmesh/core/project/edit.cpp
+    src/xmesh/core/project/compare.cpp
     src/xmesh/core/project/summary.cpp
 
     ## Core (sub-part: compute, the link between a phone, a machine and the one that computes)
@@ -199,6 +203,7 @@ if(XMESH_WITH_GUI)
         src/xmesh/ui/gui/window/measure.cpp
         src/xmesh/ui/gui/window/files.cpp
         src/xmesh/ui/gui/window/edit.cpp
+        src/xmesh/ui/gui/window/compare.cpp
     )
 else()
     list(APPEND SRC src/xmesh/ui/gui/none.cpp)

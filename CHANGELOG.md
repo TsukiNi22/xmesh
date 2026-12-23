@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v1.2.0 - 2026-12-23
+### Added
+- Floor plan of a scanned room, as SVG or PDF at a round scale (`xmesh plan`, terminal menu, Qt window, web viewer)
+- Comparison of two scans of one place: what appeared, moved or is gone, as figures and as coloured models (`xmesh compare`, terminal menu, Qt window, web viewer)
+
 ## v1.1.0 - 2026-12-23
 ### Added
 - Gaussian splats: `xmesh splat` trains them with Brush from the cameras of a built model; shown as points in the Qt window and the web viewer, exported as `.splat` or `.ply`, in the scale of the model

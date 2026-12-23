@@ -9,6 +9,8 @@ Turns photos or a phone walk-through into a 3D file at real scale.
 - **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
 - **Rooms:** walk with an ARCore phone, the model comes out at real scale
 - **Measures:** lengths, areas and volumes on the model, indications rather than surveying
+- **Floor plan:** walls of a room cut at a chosen height, SVG or PDF at a round scale
+- **Comparison:** what appeared, moved or is gone between two scans of one place
 - **Splats:** gaussian splats trained with Brush from the same cameras, for the looks of a scene
 - **Preview on the phone:** during a room walk, what the depth sensor already covered
 - **Turntable:** masks of a turning object, merge of a second pass (object laid another way)
@@ -37,6 +39,13 @@ Gaussian splats of a built model (needs [Brush](https://github.com/ArthurBrussee
 ```bash
 xmesh splat cube
 xmesh export cube cube.splat
+```
+
+Floor plan of a room, then what changed since another scan of it:
+
+```bash
+xmesh plan room room.pdf                # cut 1.2 m above the floor, --cut to choose
+xmesh compare room room-later           # --tolerance to choose what counts as a change
 ```
 
 A small object on a turntable, then a second pass laid on its side:

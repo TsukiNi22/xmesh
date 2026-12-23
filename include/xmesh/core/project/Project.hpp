@@ -82,6 +82,7 @@ class Project {
         _nodiscard inline std::string name(void) const                      {return this->_folder.filename().string();};
         _nodiscard inline std::filesystem::path captureFolder(void) const   {return this->_folder / "capture";};
         _nodiscard inline std::filesystem::path workFolder(void) const      {return this->_folder / "work";};
+        _nodiscard inline std::filesystem::path compareFolder(void) const   {return this->_folder / "compare";};
         _nodiscard inline std::filesystem::path modelFile(void) const       {return this->_folder / "model" / "model.obj";};
         _nodiscard inline std::filesystem::path editedFile(void) const      {return this->_folder / "edited" / "model.obj";};
         _nodiscard inline std::filesystem::path splatFile(void) const       {return this->_folder / "model" / "splat.ply";};

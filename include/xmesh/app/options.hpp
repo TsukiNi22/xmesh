@@ -53,6 +53,8 @@ struct Options {
     std::string points; // merge: of the added pass, measure: the measured ones
     std::string onto; // the same places on the project
     std::string height; // measure: a point above the outline
+    std::string cut; // plan: height of the cut
+    std::string tolerance; // compare
     std::size_t faces = 0; // 0 = as it is
     bool floor = false;
     bool pieces = false;

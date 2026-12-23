@@ -23,6 +23,7 @@ File Description:
     /* INCLUDE */
     #define _Attribute
     #include <utils/utils.hpp>                // _cold
+    #include "../../core/project/compare.hpp" // xmesh::project::Comparison
     #include "../../core/project/Context.hpp" // xmesh::project::Context
     #include "../../core/project/Project.hpp" // xmesh::project::Project
     #include "../../core/mesh/measure.hpp"    // xmesh::mesh::Line
@@ -38,6 +39,7 @@ File Description:
     #include <QMainWindow>                    // QMainWindow
     #include <functional>                     // std::function
     #include <QCheckBox>                      // QCheckBox
+    #include <QComboBox>                      // QComboBox
     #include <QSpinBox>                       // QSpinBox
     #include <optional>                       // std::optional
     #include <QTimer>                         // QTimer
@@ -53,7 +55,7 @@ namespace xmesh::ui { // namespace start
 /* CLASS */
 
 /*
- * One long task at a time (import, record, build, splats, cleanup, merge), in its own thread: the window polls it.
+ * One long task at a time (import, record, build, splats, cleanup, merge, compare), in its own thread: the window polls it.
  * The widgets are made again when the language changes
 */
 class MainWindow: public QMainWindow {
@@ -113,6 +115,15 @@ class MainWindow: public QMainWindow {
         QPushButton* _revert = nullptr;
         QPushButton* _background = nullptr; // turntable only
 
+        /* floor plan and comparison */
+        QWidget* _compare = nullptr;
+        QDoubleSpinBox* _cut = nullptr; // metres above the floor, 0 = automatic
+        QDoubleSpinBox* _tolerance = nullptr; // millimetres, 0 = automatic
+        QComboBox* _sides = nullptr; // model, new or moved, gone or unseen
+        QLabel* _differences = nullptr;
+        std::shared_ptr<xmesh::project::Comparison> _comparison; // forgotten at the next task
+        std::string _compared; // project it was made in
+
         /* splats */
         QPushButton* _train = nullptr; // built model only
         QCheckBox* _cloud = nullptr; // the splat points in place of the mesh
@@ -164,8 +175,16 @@ class MainWindow: public QMainWindow {
         _cold QWidget* editPanel_(void);
         void clean_(void);
         void merge_(void);
+        // Another project with a model, asked to the user. Empty: none, or cancelled
+        _nodiscard std::optional<xmesh::project::Project> pickOther_(const QString& title, const QString& prompt);
         void revert_(void);
         void background_(void); // the photo without the object, then the masks
+
+        /* floor plan and comparison */
+        _cold QWidget* comparePanel_(void);
+        void exportPlan_(void);
+        void compare_(void);
+        _nodiscard bool showDifferences_(const bool keep_camera);
 
     protected:
         // ---------- Pre-Function -------- //

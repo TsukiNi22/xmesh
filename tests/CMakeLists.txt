@@ -47,10 +47,13 @@ set(SRC
     core/mesh/solid.cpp
     core/mesh/merge.cpp
     core/mesh/measure.cpp
+    core/mesh/floorplan.cpp
+    core/mesh/compare.cpp
 
     ## Core (sub-part: export)
     core/export/formats.cpp
     core/export/splat.cpp
+    core/export/plan.cpp
 
     ## Core (sub-part: capture)
     core/capture/zip.cpp
@@ -70,6 +73,7 @@ set(SRC
     core/project/Project.cpp
     core/project/build.cpp
     core/project/edit.cpp
+    core/project/compare.cpp
 
     ## Core (sub-part: compute)
     core/compute/Tokens.cpp

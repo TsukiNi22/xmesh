@@ -125,16 +125,12 @@ xmesh::project::CleanReport xmesh::project::clean(const xmesh::project::Project&
     return report;
 }
 
-xmesh::project::MergeReport xmesh::project::merge(const xmesh::project::Project& project, const xmesh::project::Project& other,
-    std::span<const xmesh::geometry::Vec3> points, std::span<const xmesh::geometry::Vec3> onto, const std::stop_token& stop)
+xmesh::project::Fit xmesh::project::align_pass(xmesh::mesh::Mesh& moving, const xmesh::mesh::Mesh& fixed,
+    std::span<const xmesh::geometry::Vec3> points, std::span<const xmesh::geometry::Vec3> onto)
 {
-    if (std::filesystem::equivalent(project.folder(), other.folder())) invalid("a project is not merged with itself");
     if (points.size() != onto.size() || (!points.empty() && points.size() < 3)) invalid("give 3 pairs of points or more, or none");
 
-    xmesh::mesh::Mesh mesh = project.loadModel();
-    xmesh::mesh::Mesh added = other.loadModel();
-    // Two passes with a real scale are only moved, never resized
-    const bool resize = !(mesh.scaled && added.scaled);
+    const bool resize = !(fixed.scaled && moving.scaled);
     std::optional<xmesh::geometry::Similarity> start;
 
     if (!points.empty()) {
@@ -142,18 +138,24 @@ xmesh::project::MergeReport xmesh::project::merge(const xmesh::project::Project&
         if (!start) invalid("the points given are all at one place");
     }
 
-    const std::optional<xmesh::mesh::Alignment> found = xmesh::mesh::icp(added, mesh, start, resize);
+    const std::optional<xmesh::mesh::Alignment> found = xmesh::mesh::icp(moving, fixed, start, resize);
 
     if (!found && !start)
         invalid("the two passes do not fit: give 3 places seen on both (--points on the other one, --onto on this one)");
+    xmesh::mesh::transform(moving, found ? found->similarity : *start);
+    return found ? xmesh::project::Fit{found->rms, found->overlap} : xmesh::project::Fit{};
+}
 
-    xmesh::project::MergeReport report;
+xmesh::project::MergeReport xmesh::project::merge(const xmesh::project::Project& project, const xmesh::project::Project& other,
+    std::span<const xmesh::geometry::Vec3> points, std::span<const xmesh::geometry::Vec3> onto, const std::stop_token& stop)
+{
+    if (std::filesystem::equivalent(project.folder(), other.folder())) invalid("a project is not merged with itself");
 
-    if (found) {
-        report.rms = found->rms;
-        report.overlap = found->overlap;
-    }
-    xmesh::mesh::transform(added, found ? found->similarity : *start);
+    xmesh::mesh::Mesh mesh = project.loadModel();
+    xmesh::mesh::Mesh added = other.loadModel();
+    const xmesh::project::Fit fit = xmesh::project::align_pass(added, mesh, points, onto);
+    xmesh::project::MergeReport report = {fit.rms, fit.overlap, 0};
+
     report.added = xmesh::mesh::merge_pass(mesh, added, xmesh::mesh::bounds(mesh).size().length() * COVERED);
     if (stop.stop_requested()) return report;
     project.saveEdited(mesh);

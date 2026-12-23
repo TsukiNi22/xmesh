@@ -44,6 +44,8 @@ static constexpr const char* DESCRIPTION =
     "  xmesh masks <name> [--background photo]   cut the object out of its photos (turntable)\n"
     "  xmesh clean <name> [steps] | --reset      crop, floor, holes, pieces, solid, fewer triangles\n"
     "  xmesh merge <name> <other>                add what a second pass saw\n"
+    "  xmesh plan <name> <file.svg|.pdf>         2D floor plan of a room, at a usual printing scale\n"
+    "  xmesh compare <name> <other>              what differs between two scans, figures and coloured copies\n"
     "  xmesh view [name]                     the 3D viewer (--web: in the browser)\n"
     "  xmesh serve                           compute for a phone or another machine, paired with the code shown\n"
     "  xmesh send <name|file.xcap> <node>    rebuild on that node, then fetch the model and its log\n"

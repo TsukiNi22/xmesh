@@ -76,6 +76,32 @@
                                 <div class="row"><button type="button" class="btn" id="whole" data-i18n="measure.whole">Whole model</button></div>
                             </div>
                         </section>
+                        <section class="card" id="comparing" hidden>
+                            <div class="card-head"><h2 data-i18n="compare">Compare two scans</h2></div>
+                            <div class="card-body stack">
+                                <p class="muted" data-i18n="compare.hint"></p>
+                                <div class="row">
+                                    <label class="field"><span data-i18n="compare.other">Second scan</span><select class="select" id="against"></select></label>
+                                    <label class="field"><span data-i18n="compare.tolerance">Tolerance (mm, empty: automatic)</span><input class="input" type="number" id="tolerance" min="0" step="any"></label>
+                                </div>
+                                <div class="row">
+                                    <button type="button" class="btn primary" id="compare" data-i18n="compare.apply">Compare</button>
+                                    <button type="button" class="btn" id="showChanged" data-i18n="compare.changed" aria-pressed="false" hidden>Show what is new</button>
+                                    <button type="button" class="btn" id="showMissing" data-i18n="compare.missing" aria-pressed="false" hidden>Show what is gone</button>
+                                </div>
+                                <dl id="differences"></dl>
+                            </div>
+                        </section>
+                        <section class="card" id="planning" hidden>
+                            <div class="card-head"><h2 data-i18n="plan">Floor plan</h2></div>
+                            <div class="card-body stack">
+                                <label class="field"><span data-i18n="plan.cut">Height of the cut above the floor (m, empty: automatic)</span><input class="input" type="number" id="cut" min="0" step="any"></label>
+                                <div class="row">
+                                    <a class="btn" id="planSvg" download>SVG</a>
+                                    <a class="btn" id="planPdf" download>PDF</a>
+                                </div>
+                            </div>
+                        </section>
                         <section class="card">
                             <div class="card-head"><h2 data-i18n="export">Export</h2></div>
                             <div class="card-body stack">

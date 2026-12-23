@@ -14,7 +14,7 @@ File Name:
 ##  @file edit.hpp
 
 File Description:
-##  Commands on a built model: masks of the photos, cleanup, merge of a second pass
+##  Commands on a built model: masks of the photos, cleanup, merge of a second pass, floor plan, comparison
 \**************************************************************/
 
 #ifndef XMESH_APP_EDIT_H
@@ -35,6 +35,8 @@ namespace xmesh::app { // namespace start
 _nodiscard int command_masks(const xmesh::app::Options& options, const xmesh::project::Context& context);
 _nodiscard int command_clean(const xmesh::app::Options& options, const xmesh::project::Context& context);
 _nodiscard int command_merge(const xmesh::app::Options& options, const xmesh::project::Context& context);
+_nodiscard int command_plan(const xmesh::app::Options& options, const xmesh::project::Context& context);
+_nodiscard int command_compare(const xmesh::app::Options& options, const xmesh::project::Context& context);
 
 } // namespace end
 
