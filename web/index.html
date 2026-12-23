@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>xmesh</title>
+    <link rel="stylesheet" href="/x/x.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="app">
+        <header class="topbar">
+            <button type="button" class="btn ghost menu-toggle" data-i18n="projects">Projects</button>
+            <span class="brand">xmesh</span>
+            <span class="spacer"></span>
+            <div class="row" id="switches"></div>
+        </header>
+        <nav class="sidebar" id="projects" data-i18n-label="projects"></nav>
+        <main class="main">
+            <div class="page">
+                <p class="muted" id="empty" data-i18n="empty">Choose a project.</p>
+                <div class="stack" id="project" hidden>
+                    <div class="page-head">
+                        <h1 id="name"></h1>
+                        <p class="muted" id="facts"></p>
+                    </div>
+                    <div class="row">
+                        <button type="button" class="btn primary" id="build"></button>
+                        <button type="button" class="btn" id="cancel" data-i18n="build.cancel" hidden>Cancel</button>
+                        <span class="muted" id="progress" role="status"></span>
+                    </div>
+                    <div class="viewer">
+                        <canvas id="scene" tabindex="0" data-i18n-label="view.label"></canvas>
+                        <canvas id="marks" aria-hidden="true"></canvas>
+                        <button type="button" class="btn" id="fit" data-i18n="view.fit">Fit</button>
+                    </div>
+                    <p class="muted" data-i18n="view.help"></p>
+                    <div class="grid">
+                        <section class="card">
+                            <div class="card-head"><h2 data-i18n="scale">Scale</h2></div>
+                            <div class="card-body stack">
+                                <div id="methods"></div>
+                                <p class="muted" id="hint"></p>
+                                <div class="row" id="distance">
+                                    <label class="field"><span data-i18n="length">Length</span><input class="input" type="number" id="length" min="0" step="any"></label>
+                                    <label class="field"><span data-i18n="unit">Unit</span><select class="select" id="lengthUnit"><option>mm</option><option>cm</option><option>m</option></select></label>
+                                    <button type="button" class="btn" id="keep" data-i18n="segment.add">Add the measure</button>
+                                </div>
+                                <div class="row" id="reference" hidden>
+                                    <label class="field"><span data-i18n="object">Object</span><select class="select" id="object"><option value="card" data-i18n="object.card">Bank card</option><option value="a4">A4</option></select></label>
+                                </div>
+                                <div class="row" id="marker" hidden>
+                                    <label class="field"><span data-i18n="marker.side">Side of the marker (mm)</span><input class="input" type="number" id="side" min="1" step="any" value="50"></label>
+                                </div>
+                                <ul id="segments"></ul>
+                                <div class="row">
+                                    <button type="button" class="btn primary" id="apply" data-i18n="scale.apply">Apply the scale</button>
+                                    <button type="button" class="btn ghost" id="clear" data-i18n="scale.clear">Clear the points</button>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="card">
+                            <div class="card-head"><h2 data-i18n="export">Export</h2></div>
+                            <div class="card-body stack">
+                                <label class="field"><span data-i18n="format">Format</span><select class="select" id="format"><option value="glb">GLB</option><option value="obj">OBJ</option><option value="ply">PLY</option><option value="stl">STL</option></select></label>
+                                <label class="field"><span data-i18n="unit">Unit</span><select class="select" id="exportUnit"><option value="" data-i18n="unit.default">Of the format</option><option>m</option><option>cm</option><option>mm</option></select></label>
+                                <p class="note warn" id="unscaled" data-i18n="unscaled.warn" hidden></p>
+                                <div class="row"><a class="btn" id="download" data-i18n="download" download>Download</a></div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="/x/x.js"></script>
+    <script src="/js/glb.js"></script>
+    <script src="/js/view.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>

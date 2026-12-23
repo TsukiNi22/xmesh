@@ -29,3 +29,8 @@ _CPack_Packages/
 
 ## Bundles
 /dist/
+
+# Outputs
+/xmesh
+/xmesh.exe
+/unit_tests

@@ -1,0 +1,22 @@
+# cmake -DROOT=<root> -P: list the .cpp of src/ and tests/ that no CMake list builds
+file(READ "${ROOT}/CMakeLists.txt" main_list)
+set(test_list "")
+if(EXISTS "${ROOT}/tests/CMakeLists.txt")
+    file(READ "${ROOT}/tests/CMakeLists.txt" test_list)
+endif()
+
+file(GLOB_RECURSE sources RELATIVE "${ROOT}" "${ROOT}/src/*.cpp")
+foreach(source ${sources})
+    string(FIND "${main_list}" "${source}" found)
+    if(found EQUAL -1)
+        message("not built: ${source}")
+    endif()
+endforeach()
+
+file(GLOB_RECURSE tests RELATIVE "${ROOT}/tests" "${ROOT}/tests/*.cpp")
+foreach(source ${tests})
+    string(FIND "${test_list}" "${source}" found)
+    if(found EQUAL -1)
+        message("not built: tests/${source}")
+    endif()
+endforeach()

@@ -14,7 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [pre-release]
-
-### In Progress
-- Idea document, architecture and roadmap (`docs/dev/`), no code yet
+## v0.1.0 - 2026-12-23
+### Added
+- Projects: import of photos, a video or a folder; capture with a camera of the computer
+- Rebuild: COLMAP camera poses, then OpenMVS, COLMAP dense or AliceVision, behind one engine interface; an interrupted build goes on where it stopped
+- Scale: printed ArUco markers, reference object (card, A4), measured distance; a model without one is marked `unscaled`
+- Export: GLB, OBJ, PLY, STL
+- Interfaces: command line, terminal menu, Qt window, web viewer (loopback, one-time link)
+- `--doctor`, `--json`, completions of bash, zsh and fish
+- Spike script of the engines ([`docs/dev/SPIKE.md`](docs/dev/SPIKE.md)), not run yet

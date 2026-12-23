@@ -1,0 +1,97 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file main.cpp
+
+File Description:
+##  Entry point of xmesh
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#define _Arguments
+#include <utils/utils.hpp>
+#include "x/app/cli/completion.hpp"
+#include "xmesh/app/commands.hpp"
+#include "xmesh/app/options.hpp"
+#include <iostream>
+
+static constexpr const char* DESCRIPTION =
+    "Photos or a phone walk-through turned into a 3D file at real scale, on your own machines.\n"
+    "Commands:\n"
+    "  xmesh                                 the interface (graphical, or in the terminal with --tty / without display)\n"
+    "  xmesh new <name> [--mode m]           create a project\n"
+    "  xmesh import <name> <file|folder>...  add photos or videos (the project is created)\n"
+    "  xmesh capture <name>                  take photos with a camera of this computer\n"
+    "  xmesh cameras                         list the cameras\n"
+    "  xmesh build <name>                    rebuild the model (Ctrl+C stops, a next build resumes)\n"
+    "  xmesh scale <name> ...                --distance, --reference with --corners, or --marker\n"
+    "  xmesh export <name> <file>            write .glb, .obj, .ply or .stl\n"
+    "  xmesh list | show <name> | delete <name>\n"
+    "  xmesh marker <id> <mm> <file.svg>     printable marker giving the scale\n"
+    "  xmesh view [name]                     the 3D viewer (--web: in the browser)";
+
+// Returns the exit code of the run
+static int run(const int argc, const char* const argv[])
+{
+    utils::arguments::ArgParser parser("xmesh", DESCRIPTION);
+
+    xmesh::app::declare_options(parser);
+
+    const xmesh::app::Options options = xmesh::app::read_options(parser, argc, argv);
+
+    if (options.common.version) {
+        std::cout << "xmesh " XMESH_VERSION << std::endl;
+        return OK;
+    }
+    if (!options.common.completion.empty()) {
+        const std::optional<x::app::Shell> shell = x::app::shell_named(options.common.completion);
+        const x::app::Completion completion = {"xmesh", xmesh::app::command_names(), {
+            {"mode", {"object", "place", "import", "turntable"}},
+            {"engine", {"openmvs", "colmap-dense", "alicevision"}},
+            {"quality", {"preview", "normal", "high"}},
+            {"unit", {"m", "cm", "mm"}},
+            {"reference", {"card", "a4"}},
+        }};
+
+        if (!shell)
+            throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "completion: bash, zsh or fish");
+        std::cout << x::app::completion_script(*shell, parser, completion);
+        return OK;
+    }
+
+    xmesh::project::Context context = xmesh::project::load_context();
+
+    if (options.common.doctor) {
+        const std::vector<x::app::Finding> findings = xmesh::app::diagnose(context);
+
+        if (options.common.json) std::cout << x::app::report_json(findings).dump(2) << std::endl;
+        else std::cout << x::app::report_text(findings);
+        return x::app::healthy(findings) ? OK : KO;
+    }
+    return xmesh::app::execute(options, context);
+}
+
+_cold int main(int argc, char* argv[])
+{
+    try {
+        return run(argc, argv);
+    } catch (const utils::exception::IException& e) {
+        if (e.isNone() && e.getCode() == utils::exception::InternalCode::Exit) return OK;
+        std::cerr << e.formated() << std::endl;
+        return KO;
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << std::endl;
+        return KO;
+    }
+}

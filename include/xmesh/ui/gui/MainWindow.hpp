@@ -1,0 +1,143 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file MainWindow.hpp
+
+File Description:
+##  Window of xmesh: projects, 3D view, photos, scale and export
+\**************************************************************/
+
+#ifndef XMESH_MAINWINDOW_H
+    #define XMESH_MAINWINDOW_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Attribute
+    #include <utils/utils.hpp>                // _cold
+    #include "../../core/project/Context.hpp" // xmesh::project::Context
+    #include "../../core/project/Project.hpp" // xmesh::project::Project
+    #include "x/ui/widgets/controls.hpp"      // x::ui::show_toast
+    #include "x/ui/widgets/basics.hpp"        // x::ui::Tone, x::design::Texts
+    #include "x/app/job/Job.hpp"              // x::app::Job
+    #include "ModelView.hpp"                  // xmesh::ui::ModelView
+    #include <QStackedWidget>                 // QStackedWidget
+    #include <QDoubleSpinBox>                 // QDoubleSpinBox
+    #include <QProgressBar>                   // QProgressBar
+    #include <QPushButton>                    // QPushButton
+    #include <QListWidget>                    // QListWidget
+    #include <QMainWindow>                    // QMainWindow
+    #include <functional>                     // std::function
+    #include <optional>                       // std::optional
+    #include <QTimer>                         // QTimer
+    #include <QLabel>                         // QLabel
+    #include <memory>                         // std::unique_ptr
+    #include <string>                         // std::string
+    #include <vector>                         // std::vector
+
+namespace xmesh::ui { // namespace start
+
+//----------------------------------------------------------------//
+/* CLASS */
+
+/*
+ * One long task at a time (import, record, build), in its own thread: the window polls it.
+ * The widgets are made again when the language changes
+*/
+class MainWindow: public QMainWindow {
+    private:
+        xmesh::project::Context& _context;
+        x::design::Texts _texts;
+        std::optional<xmesh::project::Project> _project;
+        bool _built = false; // the shown project has a model
+
+        /* widgets */
+        QListWidget* _list = nullptr;
+        xmesh::ui::ModelView* _view = nullptr;
+        QLabel* _title = nullptr;
+        QLabel* _facts = nullptr;
+        QLabel* _recording = nullptr;
+        QLabel* _step = nullptr;
+        QProgressBar* _progress = nullptr;
+        QPushButton* _cancel = nullptr;
+        QWidget* _capture = nullptr; // buttons of the photos and the model
+        QWidget* _scale = nullptr;
+        QWidget* _export = nullptr;
+        QPushButton* _delete = nullptr;
+        QPushButton* _new = nullptr;
+
+        /* task */
+        std::unique_ptr<x::app::Job> _job;
+        std::string _busy; // project of the task
+        std::function<void(void)> _finished; // told when it is done
+        QTimer _timer;
+
+        /* scale */
+        QString _method = "distance";
+        QString _reference = "card";
+        std::vector<xmesh::geometry::Vec3> _points;
+        QStackedWidget* _methods = nullptr;
+        QDoubleSpinBox* _length = nullptr; // centimetres
+        QDoubleSpinBox* _marker = nullptr; // millimetres
+        QLabel* _count = nullptr;
+
+        /* export */
+        QString _unit = "auto";
+
+        // ------------ Function ---------- //
+        /* window */
+        inline void say_(const QString& text, const x::ui::Tone tone = x::ui::Tone::Ok) {x::ui::show_toast(this, text, tone);};
+        _nodiscard inline QString tr_(const char* key) const                            {return x::ui::translate(this->_texts, key);};
+
+        // ---------- Pre-Function -------- //
+        /* window */
+        _cold void layout_(void);
+        _cold QWidget* panel_(void);
+        void refresh_(void);
+        void select_(const std::string& name);
+        void show_(const bool keep_camera);
+        void state_(void); // what can be clicked now
+        void guard_(const std::function<void(void)>& action); // errors are shown, never lost
+
+        /* tasks */
+        void create_(void);
+        void import_(void);
+        void record_(void);
+        void rebuild_(void);
+        void start_(const std::string& name, std::unique_ptr<x::app::Job> job, std::function<void(void)> finished);
+        void poll_(void);
+
+        /* scale */
+        _cold QWidget* scalePanel_(void);
+        void picked_(const xmesh::geometry::Vec3& point);
+        void marks_(void);
+        void apply_(void);
+        void markerSheet_(void);
+
+        /* files */
+        _cold QWidget* exportPanel_(void);
+        void save_(void);
+        void remove_(void);
+        void remember_(const std::function<void(xmesh::project::Settings&)>& change);
+
+    protected:
+        // ---------- Pre-Function -------- //
+        void closeEvent(QCloseEvent* event) override;
+
+    public:
+        // ---------- Constructor --------- //
+        // `project`: the one to open, empty: none
+        MainWindow(xmesh::project::Context& context, const std::string& project);
+};
+
+} // namespace end
+
+#endif /* XMESH_MAINWINDOW_H */

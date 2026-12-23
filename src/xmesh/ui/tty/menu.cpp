@@ -1,0 +1,131 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file menu.cpp
+
+File Description:
+##  Numbered menu of the projects and of one project
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/capture/import.hpp"
+#include "xmesh/ui/tty/tty.hpp"
+#include <iostream>
+#include <charconv>
+#include <optional>
+
+// nullopt: end of the input
+static std::optional<std::string> ask(const std::string& question)
+{
+    std::string answer;
+
+    std::cout << question << "> " << std::flush;
+    if (!std::getline(std::cin, answer)) return std::nullopt;
+    return answer;
+}
+
+static void import_files(const xmesh::project::Context& context, const xmesh::project::Project& project)
+{
+    const std::optional<std::string> source = ask("photo, video or folder to import");
+
+    if (!source || source->empty()) return;
+
+    xmesh::capture::VideoOptions video;
+    video.ffmpeg = context.ffmpeg();
+
+    const xmesh::capture::ImportReport report = xmesh::capture::import_media({*source}, project.capture(), video);
+
+    for (const std::string& skipped: report.skipped)
+        std::cout << "skipped " << skipped << std::endl;
+    std::cout << report.added << " photos added" << std::endl;
+}
+
+static void export_model(const xmesh::project::Context& context, const xmesh::project::Project& project)
+{
+    const std::optional<std::string> file = ask("file to write (.glb, .obj, .ply or .stl)");
+
+    if (!file || file->empty()) return;
+
+    std::optional<xmesh::io::Unit> unit;
+    if (!context.settings.unit.empty()) unit = xmesh::io::unit_named(context.settings.unit);
+
+    for (const std::filesystem::path& written: xmesh::io::save_mesh(project.loadModel(), *file, unit))
+        std::cout << "wrote " << written.string() << std::endl;
+}
+
+// Returns when the project is left or deleted
+static void project_menu(const xmesh::project::Context& context, const std::string& name)
+{
+    while (true) {
+        const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
+
+        std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
+            << "i import  c capture  b build  s show sizes  e export  d delete  q back" << std::endl;
+
+        const std::optional<std::string> choice = ask(name);
+
+        if (!choice || *choice == "q") return;
+        try {
+            if (*choice == "i") import_files(context, project);
+            else if (*choice == "c") (void)xmesh::ui::run_capture(context, project, "", 1.0, 40);
+            else if (*choice == "b") (void)xmesh::ui::run_build(context, project, context.settings);
+            else if (*choice == "s") std::cout << xmesh::project::summary_text(xmesh::project::summarize(project, true));
+            else if (*choice == "e") export_model(context, project);
+            else if (*choice == "d" && ask("delete " + name + " and everything in it? [y/N]") == "y") {
+                xmesh::project::remove_project(context.root(), name);
+                return;
+            }
+        } catch (const utils::exception::IException& e) {
+            std::cerr << e.formated() << std::endl;
+        } catch (const std::exception& e) {
+            std::cerr << e.what() << std::endl;
+        }
+    }
+}
+
+int xmesh::ui::run_tty(xmesh::project::Context& context)
+{
+    while (true) {
+        const std::vector<std::string> names = xmesh::project::list_projects(context.root());
+
+        std::cout << std::endl << "projects in " << context.root().string() << std::endl;
+        for (std::size_t i = 0; i < names.size(); ++i)
+            std::cout << "  " << i + 1 << "  " << names[i] << std::endl;
+        std::cout << "number to open  n new  q quit" << std::endl;
+
+        const std::optional<std::string> choice = ask("xmesh");
+        std::size_t number = 0;
+
+        if (!choice || *choice == "q") return OK;
+        try {
+            if (*choice == "n") {
+                const std::optional<std::string> name = ask("name");
+
+                if (!name || name->empty()) continue;
+                (void)xmesh::project::create_project(context.root(), *name, xmesh::capture::Mode::Import);
+                project_menu(context, *name);
+            } else if (std::from_chars(choice->data(), choice->data() + choice->size(), number).ec == std::errc()
+                    && number >= 1 && number <= names.size()) {
+                project_menu(context, names[number - 1]);
+            }
+        } catch (const utils::exception::IException& e) {
+            std::cerr << e.formated() << std::endl;
+        } catch (const std::exception& e) {
+            std::cerr << e.what() << std::endl;
+        }
+    }
+}

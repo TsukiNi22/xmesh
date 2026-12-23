@@ -1,0 +1,223 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Api.cpp
+
+File Description:
+##  Requests of the web viewer
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/project/build.hpp"
+#include "xmesh/core/capture/zip.hpp"
+#include "xmesh/core/scale/scale.hpp"
+#include "x/app/paths/files.hpp"
+#include "xmesh/ui/web/Api.hpp"
+#include <system_error>
+#include <filesystem>
+#include <algorithm>
+#include <optional>
+#include <array>
+
+// Exports are read back to be sent: a bigger one is taken from the command line
+static constexpr std::size_t EXPORT_LIMIT = 1024UL * 1024 * 1024;
+
+static x::net::Response failure(const int status, const std::string& text)
+{
+    return x::net::Response::json({{"error", text}}, status);
+}
+
+static xmesh::geometry::Vec3 point_of(const x::app::Value& value)
+{
+    if (!value.is_array() || value.size() != 3 || !std::ranges::all_of(value, [](const x::app::Value& v) {return v.is_number();}))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "a point is [x, y, z]");
+    return {value[0].get<double>(), value[1].get<double>(), value[2].get<double>()};
+}
+
+xmesh::ui::Api::Api(const xmesh::project::Context& context)
+: _context{context}
+{ /* Nothing */ }
+
+_nodiscard xmesh::project::Project xmesh::ui::Api::project_(const x::net::Request& request) const
+{
+    const std::string name = request.parameter("name").value_or("");
+
+    // A name only: a path from the web never opens another folder
+    if (!xmesh::project::valid_name(name))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "not a project name");
+    return xmesh::project::open_project(this->_context.root(), name);
+}
+
+_nodiscard bool xmesh::ui::Api::busy_(std::string_view name) const
+{
+    if (!this->_job) return false;
+
+    const x::app::JobState state = this->_job->status().state;
+
+    return (state == x::app::JobState::Waiting || state == x::app::JobState::Running) && (name.empty() || name == this->_building);
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::list_(void) const
+{
+    x::app::Value all = x::app::Value::array();
+
+    for (const std::string& name: xmesh::project::list_projects(this->_context.root())) {
+        // A damaged project is listed with its error, the others stay usable
+        try {
+            all.push_back(xmesh::project::summary_json(xmesh::project::summarize(xmesh::project::open_project(this->_context.root(), name), false)));
+        } catch (const utils::exception::IException& e) {
+            all.push_back({{"name", name}, {"error", e.info()}});
+        }
+    }
+    return x::net::Response::json(all);
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::show_(const x::net::Request& request) const // xstyle: ignore CPP-SINGLE-STATEMENT (summary kept out of the header)
+{
+    return x::net::Response::json(xmesh::project::summary_json(xmesh::project::summarize(this->project_(request), false)));
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& request) const
+{
+    const xmesh::project::Project project = this->project_(request);
+
+    if (!project.hasModel()) return failure(404, "not built yet");
+    return {200, "model/gltf-binary", xmesh::io::write_glb(project.loadModel()), {}};
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::scale_(const x::net::Request& request)
+{
+    xmesh::project::Project project = this->project_(request);
+    const x::app::Value body = x::app::Value::parse(request.body, nullptr, false);
+
+    if (this->busy_(project.name())) return failure(409, "this project is being built");
+    if (!body.is_object()) return failure(400, "a JSON object is needed");
+
+    if (body.contains("marker") && body["marker"].is_number()) {
+        xmesh::project::set_marker(project, body["marker"].get<double>());
+    } else if (body.contains("segments") && body["segments"].is_array()) {
+        std::vector<xmesh::scale::Segment> segments;
+
+        for (const x::app::Value& entry: body["segments"]) {
+            if (!entry.is_object() || !entry.contains("a") || !entry.contains("b") || !entry.contains("length") || !entry["length"].is_number())
+                return failure(400, "a segment is {a, b, length}");
+            segments.push_back({point_of(entry["a"]), point_of(entry["b"]), entry["length"].get<double>()});
+        }
+        (void)project.rescale(segments, xmesh::scale::Source::Distance);
+    } else if (body.contains("reference") && body["reference"].is_string() && body.contains("corners") && body["corners"].is_array()) {
+        std::vector<xmesh::geometry::Vec3> corners;
+
+        for (const x::app::Value& corner: body["corners"])
+            corners.push_back(point_of(corner));
+        (void)project.rescale(xmesh::scale::reference_segments(corners, xmesh::scale::reference_named(body["reference"].get<std::string>())),
+            xmesh::scale::Source::Reference);
+    } else {
+        return failure(400, "nothing to scale with");
+    }
+    return x::net::Response::json(xmesh::project::summary_json(xmesh::project::summarize(project, false)));
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::export_(const x::net::Request& request) const
+{
+    static constexpr std::array<std::string_view, 4> formats = {"glb", "obj", "ply", "stl"};
+
+    const xmesh::project::Project project = this->project_(request);
+    const std::string format = request.parameter("format").value_or("glb");
+    const std::string asked = request.parameter("unit").value_or(this->_context.settings.unit);
+    std::optional<xmesh::io::Unit> unit;
+
+    if (std::ranges::find(formats, format) == formats.end()) return failure(400, "format: glb, obj, ply or stl");
+    if (!asked.empty()) unit = xmesh::io::unit_named(asked);
+    if (!project.hasModel()) return failure(404, "not built yet");
+
+    // The exports of the web stay in their own folder of the project, emptied first
+    const std::filesystem::path folder = project.folder() / "export";
+    std::error_code error;
+
+    std::filesystem::remove_all(folder, error);
+    x::app::make_private_folder(folder);
+
+    std::vector<std::filesystem::path> written = xmesh::io::save_mesh(project.loadModel(), folder / (project.name() + "." + format), unit, true);
+    std::filesystem::path file = written.front();
+
+    // OBJ comes with its material and textures: one archive to download
+    if (written.size() > 1) {
+        std::vector<xmesh::capture::ZipFile> entries;
+
+        for (const std::filesystem::path& part: written)
+            entries.push_back({part.filename().string(), part});
+        file = folder / (project.name() + ".zip");
+        xmesh::capture::write_zip(file, entries);
+    }
+
+    std::optional<std::string> data = x::app::read_file(file, EXPORT_LIMIT);
+
+    if (!data) return failure(500, "the export could not be read");
+    return {200, "application/octet-stream", std::move(*data),
+        {{"Content-Disposition", "attachment; filename=\"" + file.filename().string() + "\""}}};
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::state_(void) const
+{
+    if (!this->_job) return x::net::Response::json({{"project", ""}});
+
+    x::app::Value value = x::app::job_json(this->_job->status());
+
+    value["project"] = this->_building;
+    return x::net::Response::json(value);
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::build_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+
+    if (this->busy_("")) return failure(409, "another build is running");
+    this->_job = xmesh::project::make_build_job(project.folder(), this->_context.settings);
+    this->_building = project.name();
+    this->_job->start();
+    return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& request)
+{
+    const bool get = request.method == "GET" || request.method == "HEAD";
+    const bool post = request.method == "POST";
+
+    if (get && request.path == "/api/projects") return this->list_();
+    if (get && request.path == "/api/project") return this->show_(request);
+    if (get && request.path == "/api/model") return this->model_(request);
+    if (get && request.path == "/api/export") return this->export_(request);
+    if (get && request.path == "/api/build") return this->state_();
+    if (post && request.path == "/api/build") return this->build_(request);
+    if (post && request.path == "/api/scale") return this->scale_(request);
+    if (post && request.path == "/api/cancel") {
+        if (this->_job) this->_job->cancel();
+        return this->state_();
+    }
+    return failure(404, "no such request");
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::handle(const x::net::Request& request)
+{
+    try {
+        return this->route_(request);
+    } catch (const utils::exception::IException& e) {
+        return failure(400, e.info());
+    } catch (const std::exception& e) {
+        return failure(500, e.what());
+    }
+}

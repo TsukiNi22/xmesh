@@ -1,0 +1,64 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file options.cpp
+
+File Description:
+##  Unit tests of the command line: commands, targets & flags
+\**************************************************************/
+
+#define _Exception
+#define _Arguments
+#include <utils/utils.hpp>
+#include "xmesh/app/options.hpp"
+#include "tools/errors.hpp"
+#include <initializer_list>
+#include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+static xmesh::app::Options read(const std::initializer_list<const char*> arguments)
+{
+    std::vector<const char*> argv = {"xmesh"};
+    utils::arguments::ArgParser parser;
+
+    argv.insert(argv.end(), arguments.begin(), arguments.end());
+    xmesh::app::declare_options(parser);
+    return xmesh::app::read_options(parser, static_cast<int>(argv.size()), argv.data());
+}
+
+/* ------------------------------ options ----------------------------- */
+TEST(Options, CommandAndTargets) {
+    const xmesh::app::Options options = read({"import", "cup", "photos", "walk.mp4"});
+
+    EXPECT_EQ(options.command, "import");
+    EXPECT_EQ(options.targets, (std::vector<std::string>{"cup", "photos", "walk.mp4"}));
+    EXPECT_TRUE(read({}).command.empty());
+}
+
+TEST(Options, TheValueOfAFlagIsNeverATarget) {
+    const xmesh::app::Options options = read({"build", "--quality", "high", "cup", "--no-gpu", "--marker", "50"});
+
+    EXPECT_EQ(options.targets, (std::vector<std::string>{"cup"}));
+    EXPECT_EQ(options.quality, "high");
+    EXPECT_TRUE(options.noGpu);
+    ASSERT_TRUE(options.marker.has_value());
+    EXPECT_DOUBLE_EQ(*options.marker, 50.0);
+}
+
+TEST(Options, Refusals) {
+    EXPECT_EQ(tests::tools::code_of([] {(void)read({"fly"});}), utils::exception::InternalCode::InvalidArgument);
+    EXPECT_EQ(tests::tools::code_of([] {(void)read({"view", "--port", "70000"});}), utils::exception::InternalCode::InvalidArgument);
+    EXPECT_TRUE(tests::tools::code_of([] {(void)read({"capture", "cup", "--interval", "0"});}).has_value());
+    EXPECT_TRUE(tests::tools::code_of([] {(void)read({"list", "--nothing"});}).has_value());
+}

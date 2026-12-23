@@ -1,0 +1,58 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file build.hpp
+
+File Description:
+##  Rebuild the model of a project: plan of the engines, run, orientation and scale
+\**************************************************************/
+
+#ifndef XMESH_BUILD_H
+    #define XMESH_BUILD_H
+    //----------------------------------------------------------------//
+    /* INCLUDE */
+    #define _Attribute
+    #include <utils/utils.hpp>       // _nodiscard
+    #include "../recon/Pipeline.hpp" // xmesh::recon::Runner, Output
+    #include "settings.hpp"          // xmesh::project::Settings
+    #include "Project.hpp"           // xmesh::project::Project
+    #include <filesystem>            // std::filesystem::path
+    #include <memory>                // std::unique_ptr
+    #include <vector>                // std::vector
+    #include <string>                // std::string
+
+namespace xmesh::project { // namespace start
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+
+_nodiscard xmesh::recon::Toolbox toolbox(const xmesh::project::Settings& settings);
+
+// false: cancelled, a next call goes on from the last finished step.
+// Throws Empty: under 3 photos. Throws InvalidArgument, Process, Crashed, Codec
+bool build_model(xmesh::project::Project& project, const xmesh::project::Settings& settings, x::app::JobControl& control,
+    const xmesh::recon::Output& log, const xmesh::recon::Runner& runner = xmesh::recon::run_program);
+
+// Orientation and automatic scale (poses of the phone, else printed markers) from the cameras of the model
+void orient(xmesh::project::Project& project);
+// Side of the printed markers of the scene, then orient() when the model is built.
+// Throws InvalidArgument: not above 0. Throws InvalidAction: built without OpenCV
+void set_marker(xmesh::project::Project& project, const double millimetres);
+// build_model() as a job with a checkpoint, the engines written in the build.log of the project.
+// `extra` also receives what they print
+_nodiscard std::unique_ptr<x::app::Job> make_build_job(const std::filesystem::path& folder, const xmesh::project::Settings& settings,
+    x::app::JobListener listener = {}, xmesh::recon::Output extra = {});
+
+} // namespace end
+
+#endif /* XMESH_BUILD_H */

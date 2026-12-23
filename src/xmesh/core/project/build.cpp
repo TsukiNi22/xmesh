@@ -1,0 +1,190 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file build.cpp
+
+File Description:
+##  From the photos of a project to its model
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xmesh/core/capture/Capture.hpp"
+#include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/project/build.hpp"
+#include "xmesh/core/recon/engines.hpp"
+#include "xmesh/core/vision/vision.hpp"
+#include "xmesh/core/recon/sparse.hpp"
+#include "x/app/settings/Document.hpp"
+#include "xmesh/core/capture/zip.hpp"
+#include "xmesh/core/scale/scale.hpp"
+#include "xmesh/platform/machine.hpp"
+#include "x/app/paths/files.hpp"
+#include "x/app/log/TextLog.hpp"
+#include <algorithm>
+
+_nodiscard xmesh::recon::Toolbox xmesh::project::toolbox(const xmesh::project::Settings& settings)
+{
+    std::map<std::string, std::string> programs = {
+        {"colmap", settings.colmap},
+        {"meshroom_batch", settings.meshroom},
+        {"brush", settings.brush},
+        {"ffmpeg", settings.ffmpeg},
+    };
+
+    if (!settings.openmvs.empty()) {
+        for (const char* name: {"InterfaceCOLMAP", "DensifyPointCloud", "ReconstructMesh", "RefineMesh", "TextureMesh"})
+            programs[name] = (std::filesystem::path(settings.openmvs) / name).string();
+    }
+    return xmesh::recon::make_toolbox(programs, settings.splatArguments);
+}
+
+// Frames cut from a video follow each other: they are matched with their neighbours only
+static bool sequential(const std::vector<std::string>& images)
+{
+    return !images.empty() && std::all_of(images.begin(), images.end(), [](const std::string& name) {
+        return name.size() > 10 && name.ends_with(".jpg") && name[name.size() - 10] == '_'
+            && name.find_first_not_of("0123456789", name.size() - 9) == name.size() - 4;
+    });
+}
+
+bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::project::Settings& settings,
+    x::app::JobControl& control, const xmesh::recon::Output& log, const xmesh::recon::Runner& runner)
+{
+    const xmesh::capture::Capture capture = project.capture();
+    const std::vector<std::string> images = xmesh::capture::list_images(capture);
+    const xmesh::recon::Workspace space = project.workspace();
+    const xmesh::recon::Toolbox tools = xmesh::project::toolbox(settings);
+    const std::unique_ptr<xmesh::recon::IEngine> surface = xmesh::recon::make_engine(settings.engine, tools);
+    xmesh::recon::Options options;
+    std::vector<xmesh::recon::Step> steps;
+
+    if (images.size() < 3)
+        throw utils::exception::ErrorException(utils::exception::InternalCode::Empty, "at least 3 photos are needed, 20 or more for a good result");
+    options.quality = xmesh::recon::quality_named(settings.quality);
+    options.maxImageSize = settings.maxImageSize;
+    // Without an NVIDIA card the engines must be told: they stop instead of falling back
+    options.gpu = false;
+    if (settings.gpu) {
+        xmesh::platform::Machine machine;
+
+        xmesh::platform::read_gpu(machine);
+        options.gpu = !machine.gpu.empty();
+    }
+    options.sequential = sequential(images);
+    options.masks = std::filesystem::is_directory(space.masks) && !std::filesystem::is_empty(space.masks);
+    options.splatSteps = settings.splatSteps;
+
+    if (surface->role() != xmesh::recon::Role::Full)
+        steps = xmesh::recon::make_colmap_poses(tools)->plan(space, options);
+    for (xmesh::recon::Step& step: surface->plan(space, options))
+        steps.push_back(std::move(step));
+
+    // Another set of photos starts from an empty work folder: the engines would mix both
+    std::string inputs = options.masks ? "masks" : "";
+    for (const std::string& image: images)
+        inputs += "/" + image + ":" + std::to_string(std::filesystem::file_size(capture.images() / image));
+    if (project.document().get("build.inputs", "") != inputs) {
+        (void)std::filesystem::remove_all(space.work);
+        project.document().set("build.inputs", inputs);
+        project.document().save();
+    }
+    (void)std::filesystem::create_directories(space.work);
+
+    if (!xmesh::recon::run_steps(steps, inputs, control, log, runner)) return false;
+
+    control.progress(steps.size(), steps.size(), "model");
+    project.saveModel(xmesh::io::load_mesh(surface->result(space)));
+    project.document().set("build.engine", settings.engine);
+    project.document().set("build.quality", settings.quality);
+
+    // The same cameras give the same frame: a measure taken on the previous model still holds
+    const std::optional<std::string> cameras = x::app::read_file(space.text() / "images.txt");
+    const std::uint32_t frame = cameras ? xmesh::capture::crc32(*cameras) : 0;
+    const bool kept = frame != 0 && project.document().get("build.frame", std::uint32_t{0}) == frame;
+
+    project.document().set("build.frame", frame);
+    project.document().save();
+    if (!kept) xmesh::project::orient(project);
+    return true;
+}
+
+void xmesh::project::orient(xmesh::project::Project& project)
+{
+    const xmesh::recon::Workspace space = project.workspace();
+
+    // An engine with its own cameras: its model is shown as it is
+    if (!std::filesystem::exists(space.text() / "images.txt")) {
+        project.setTransform({}, {});
+        return;
+    }
+
+    const xmesh::capture::Capture capture = project.capture();
+    const std::vector<xmesh::recon::View> views = xmesh::recon::read_views(space.text());
+    const std::optional<std::pair<xmesh::geometry::Similarity, xmesh::scale::Estimate>> poses = xmesh::scale::from_poses(views, xmesh::capture::read_poses(capture));
+
+    if (poses) {
+        project.setTransform(poses->first, poses->second);
+        return;
+    }
+
+    project.setTransform(xmesh::scale::upright(views), {});
+
+    // A marker announced by the capture: its printed side is known
+    x::app::Document declared(capture.folder / "scale.json");
+    if (!xmesh::vision::available() || !declared.load()) return;
+
+    const double size = declared.get("marker_mm", 0.0) / 1000.0;
+    if (!(size > 0)) return;
+
+    // The markers are seen on the undistorted images, in the units of the model
+    const std::vector<xmesh::scale::Segment> segments = xmesh::scale::marker_segments(views, space.dense() / "images", size);
+    std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(segments);
+
+    if (!estimate) return;
+    estimate->source = xmesh::scale::Source::Marker;
+    project.setFactor(estimate->factor, *estimate);
+}
+
+void xmesh::project::set_marker(xmesh::project::Project& project, const double millimetres)
+{
+    if (!(millimetres > 0))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "marker side in millimetres, above 0");
+    if (!xmesh::vision::available())
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, "xmesh is built without OpenCV: markers are not read");
+
+    x::app::Document declared(project.captureFolder() / "scale.json");
+
+    (void)declared.load();
+    declared.set("marker_mm", millimetres);
+    declared.save();
+    if (project.hasModel()) xmesh::project::orient(project);
+}
+
+_nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_build_job(const std::filesystem::path& folder,
+    const xmesh::project::Settings& settings, x::app::JobListener listener, xmesh::recon::Output extra)
+{
+    const std::shared_ptr<xmesh::project::Project> project = std::make_shared<xmesh::project::Project>(folder);
+    const std::shared_ptr<x::app::TextLog> log = std::make_shared<x::app::TextLog>(project->logFile());
+    const x::app::JobWork work = [project, log, settings, extra](x::app::JobControl& control) {
+        const xmesh::recon::Output output = [&log, &extra](std::string_view text) {
+            log->write(text);
+            if (extra) extra(text);
+        };
+
+        (void)xmesh::project::build_model(*project, settings, control, output);
+    };
+
+    return std::make_unique<x::app::Job>("build " + project->name(), work, project->checkpointFile(), std::move(listener));
+}

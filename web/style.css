@@ -1,0 +1,9 @@
+/* xmesh: the 3D view; the rest is of libx */
+.viewer { position: relative; height: 60vh; min-height: 280px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene { touch-action: none; cursor: crosshair; }
+#marks { pointer-events: none; }
+#fit { position: absolute; top: var(--gap-s); right: var(--gap-s); }
+#segments { margin: 0; padding-left: var(--pad); }
+#segments:empty { display: none; }
+#download[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }

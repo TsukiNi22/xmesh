@@ -1,0 +1,297 @@
+/* The page of the viewer: projects, model, scale, export and build */
+"use strict";
+
+(function (x, xmesh) {
+    x.i18n.register({
+        "projects": { en: "Projects", fr: "Projets" },
+        "empty": { en: "Choose a project.", fr: "Choisissez un projet." },
+        "empty.none": { en: "No project yet: create one with « xmesh new <name> ».", fr: "Aucun projet : créez-en un avec « xmesh new <nom> »." },
+        "photos.one": { en: "{n} photo", fr: "{n} photo" },
+        "photos.other": { en: "{n} photos", fr: "{n} photos" },
+        "model.none": { en: "not built", fr: "pas reconstruit" },
+        "unscaled": { en: "unscaled", fr: "sans échelle" },
+        "unscaled.warn": { en: "Unscaled: the sizes of this file mean nothing.", fr: "Sans échelle : les tailles de ce fichier ne veulent rien dire." },
+        "scaled.distance": { en: "scaled by measured distances", fr: "à l'échelle par distances mesurées" },
+        "scaled.reference": { en: "scaled by a reference object", fr: "à l'échelle par un objet de référence" },
+        "scaled.marker": { en: "scaled by printed markers", fr: "à l'échelle par marqueurs imprimés" },
+        "scaled.poses": { en: "scaled by the positions of the phone", fr: "à l'échelle par les positions du téléphone" },
+        "gap": { en: "worst gap {mm} mm", fr: "écart maximal {mm} mm" },
+        "view.label": { en: "3D view of the model", fr: "Vue 3D du modèle" },
+        "view.fit": { en: "Fit", fr: "Recadrer" },
+        "view.help": { en: "Drag turns, shift + drag moves, wheel zooms; keys: arrows, + -, f. A click picks a point.", fr: "Glisser tourne, maj + glisser déplace, la molette zoome ; touches : flèches, + -, f. Un clic choisit un point." },
+        "view.none": { en: "This browser has no WebGL 2: no 3D view.", fr: "Ce navigateur n'a pas WebGL 2 : pas de vue 3D." },
+        "build": { en: "Build the model", fr: "Reconstruire le modèle" },
+        "build.again": { en: "Build again", fr: "Reconstruire à nouveau" },
+        "build.cancel": { en: "Cancel", fr: "Annuler" },
+        "build.confirm": { en: "The current model is replaced.", fr: "Le modèle actuel est remplacé." },
+        "build.other": { en: "Another project is being built: {name}", fr: "Un autre projet est en reconstruction : {name}" },
+        "build.done": { en: "Model built", fr: "Modèle reconstruit" },
+        "build.failed": { en: "Build failed: {error}", fr: "Échec de la reconstruction : {error}" },
+        "build.cancelled": { en: "Build cancelled: the next one goes on from the last finished step.", fr: "Reconstruction annulée : la suivante reprend à la dernière étape finie." },
+        "scale": { en: "Scale", fr: "Échelle" },
+        "method.distance": { en: "Distance", fr: "Distance" },
+        "method.reference": { en: "Object", fr: "Objet" },
+        "method.marker": { en: "Marker", fr: "Marqueur" },
+        "hint.distance": { en: "Click two points, type the real length, add the measure. Several measures check each other.", fr: "Cliquez deux points, saisissez la longueur réelle, ajoutez la mesure. Plusieurs mesures se vérifient." },
+        "hint.reference": { en: "Click the 4 corners of the object, in order around it.", fr: "Cliquez les 4 coins de l'objet, en en faisant le tour." },
+        "hint.marker": { en: "For the printed markers seen on the photos.", fr: "Pour les marqueurs imprimés visibles sur les photos." },
+        "length": { en: "Length", fr: "Longueur" },
+        "unit": { en: "Unit", fr: "Unité" },
+        "unit.default": { en: "Of the format", fr: "Celle du format" },
+        "segment.add": { en: "Add the measure", fr: "Ajouter la mesure" },
+        "segment.need": { en: "Two points and a length above 0 are needed.", fr: "Il faut deux points et une longueur supérieure à 0." },
+        "object": { en: "Object", fr: "Objet" },
+        "object.card": { en: "Bank card", fr: "Carte bancaire" },
+        "marker.side": { en: "Side of the marker (mm)", fr: "Côté du marqueur (mm)" },
+        "scale.apply": { en: "Apply the scale", fr: "Appliquer l'échelle" },
+        "scale.clear": { en: "Clear the points", fr: "Effacer les points" },
+        "scale.done": { en: "Scale applied", fr: "Échelle appliquée" },
+        "export": { en: "Export", fr: "Exporter" },
+        "format": { en: "Format", fr: "Format" },
+        "download": { en: "Download", fr: "Télécharger" },
+    });
+
+    const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
+    const $ = id => document.getElementById(id);
+    const state = { projects: [], current: null, method: "distance", points: [], segments: [], build: null, polling: null };
+    let view = null;
+
+    /* JSON of the server; an error answer is thrown with its text */
+    async function api(path, options) {
+        const response = await fetch(path, options);
+
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+
+            throw new Error(body && body.error ? body.error : `HTTP ${response.status}`);
+        }
+        return response.json();
+    }
+
+    const query = (path, more) => `${path}?${new URLSearchParams(Object.assign({ name: state.current.name }, more))}`;
+    const post = (path, body) => api(query(path), { method: "POST", body: body ? JSON.stringify(body) : "" });
+    const failed = error => x.toast(error.message, "danger", 6000);
+    const running = () => state.build && (state.build.state === "waiting" || state.build.state === "running");
+
+    function sizeText() {
+        const size = view ? view.size() : [0, 0, 0];
+
+        if (!size.some(Boolean)) return "";
+        if (Math.max(...size) >= 2) return `${size.map(v => v.toFixed(2)).join(" × ")} m`;
+        return `${size.map(v => (v * 100).toFixed(1)).join(" × ")} cm`;
+    }
+
+    function drawList() {
+        const side = $("projects");
+
+        side.replaceChildren(...state.projects.map(project => x.h("button", {
+            type: "button",
+            text: project.name,
+            title: project.error,
+            "aria-current": state.current && state.current.name === project.name ? "page" : null,
+            disabled: Boolean(project.error),
+            onclick: () => {
+                window.location.hash = project.name;
+            },
+        })));
+        $("empty").textContent = x.i18n.t(state.projects.length ? "empty" : "empty.none");
+    }
+
+    function drawMarks() {
+        if (!view) return;
+
+        const lines = state.segments.map(segment => ({ points: [segment.a, segment.b], label: `${segment.shown}` }));
+
+        lines.push({ points: state.points });
+        view.setMarks(lines, state.method === "reference");
+    }
+
+    function drawScale() {
+        for (const method of ["distance", "reference", "marker"]) $(method).hidden = state.method !== method;
+        $("hint").textContent = x.i18n.t(`hint.${state.method}`);
+        $("segments").replaceChildren(...(state.method === "distance" ? state.segments : []).map(segment => x.h("li", { text: segment.shown })));
+
+        const ready = { distance: state.segments.length > 0, reference: state.points.length === 4, marker: Number($("side").value) > 0 };
+
+        $("apply").disabled = !ready[state.method] || running() || (state.method !== "marker" && !state.current.built);
+        drawMarks();
+    }
+
+    function drawProject() {
+        const project = state.current;
+
+        $("empty").hidden = Boolean(project);
+        $("project").hidden = !project;
+        if (!project) return;
+
+        const scaled = project.scale.source !== "unscaled";
+        const facts = [x.i18n.tn("photos", project.photos)];
+
+        if (!project.built) facts.push(x.i18n.t("model.none"));
+        else {
+            facts.push(scaled ? `${x.i18n.t(`scaled.${project.scale.source}`)}` : x.i18n.t("unscaled"));
+            if (scaled && project.scale.measures > 1) facts.push(x.i18n.t("gap", { mm: (project.scale.residual * 1000).toFixed(1) }));
+            if (scaled && sizeText()) facts.push(sizeText());
+        }
+        $("name").textContent = project.name;
+        $("facts").textContent = facts.join(" · ");
+
+        const mine = running() && state.build.project === project.name;
+
+        $("build").textContent = x.i18n.t(project.built ? "build.again" : "build");
+        $("build").disabled = Boolean(running());
+        $("cancel").hidden = !mine;
+        $("progress").textContent = "";
+        if (mine) $("progress").textContent = `${state.build.step || ""} ${state.build.total ? `${state.build.done}/${state.build.total}` : ""}`;
+        else if (running()) $("progress").textContent = x.i18n.t("build.other", { name: state.build.project });
+
+        $("unscaled").hidden = scaled || !project.built;
+        $("download").setAttribute("aria-disabled", String(!project.built));
+        $("download").href = query("/api/export", { format: $("format").value, unit: $("exportUnit").value });
+        drawScale();
+    }
+
+    function clearPoints() {
+        state.points = [];
+        state.segments = [];
+        if (state.current) drawScale();
+    }
+
+    async function loadModel(keep) {
+        const name = state.current.name;
+
+        if (!view) return;
+        if (!state.current.built) {
+            view.load(null);
+            return;
+        }
+
+        const response = await fetch(query("/api/model"));
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const model = await xmesh.parseGlb(await response.arrayBuffer());
+
+        /* Another project was chosen meanwhile */
+        if (state.current && state.current.name === name) view.load(model, keep);
+    }
+
+    async function open(name) {
+        state.current = state.projects.find(project => project.name === name && !project.error) || null;
+        state.points = [];
+        state.segments = [];
+        drawList();
+        if (state.current) state.current = await api(query("/api/project"));
+        drawProject();
+        if (!state.current) return;
+        await loadModel(false);
+        drawProject();
+    }
+
+    /* Follows the build of the server, whoever started it from this page */
+    async function follow() {
+        const before = running();
+
+        clearTimeout(state.polling);
+        state.build = await api("/api/build");
+        if (running()) state.polling = setTimeout(() => follow().catch(failed), 1000);
+        else if (before) {
+            if (state.build.state === "done") x.toast(x.i18n.t("build.done"), "ok");
+            else if (state.build.state === "failed") x.toast(x.i18n.t("build.failed", { error: state.build.error }), "danger", 10000);
+            else x.toast(x.i18n.t("build.cancelled"));
+            state.projects = await api("/api/projects");
+            if (state.current && state.current.name === state.build.project) await open(state.current.name);
+        }
+        drawProject();
+    }
+
+    async function build() {
+        if (state.current.built && !await x.confirm({ title: x.i18n.t("build.again"), text: x.i18n.t("build.confirm"), danger: true })) return;
+        state.build = await post("/api/build");
+        await follow();
+    }
+
+    function addSegment() {
+        const length = Number($("length").value);
+
+        if (state.points.length !== 2 || !(length > 0)) {
+            x.toast(x.i18n.t("segment.need"), "warn");
+            return;
+        }
+        state.segments.push({ a: state.points[0], b: state.points[1], length: length * UNITS[$("lengthUnit").value], shown: `${length} ${$("lengthUnit").value}` });
+        state.points = [];
+        $("length").value = "";
+        drawScale();
+    }
+
+    async function applyScale() {
+        const body = {
+            distance: () => ({ segments: state.segments.map(({ a, b, length }) => ({ a, b, length })) }),
+            reference: () => ({ reference: $("object").value, corners: state.points }),
+            marker: () => ({ marker: Number($("side").value) }),
+        }[state.method]();
+
+        state.current = await post("/api/scale", body);
+        state.points = [];
+        state.segments = [];
+        x.toast(x.i18n.t("scale.done"), "ok");
+        drawProject();
+        await loadModel(false);
+        drawProject();
+    }
+
+    function picked(point) {
+        if (!state.current || state.method === "marker") return;
+
+        const most = state.method === "reference" ? 4 : 2;
+
+        if (state.points.length >= most) state.points = [];
+        state.points.push(point);
+        drawScale();
+    }
+
+    function methods() {
+        const choices = ["distance", "reference", "marker"].map(id => ({ id, label: x.i18n.t(`method.${id}`) }));
+
+        $("methods").replaceChildren(x.segmented(choices, state.method, method => {
+            state.method = method;
+            clearPoints();
+        }, x.i18n.t("scale")));
+    }
+
+    function switches() {
+        $("switches").replaceChildren(x.languageSwitch(), x.themeSwitch());
+    }
+
+    async function start() {
+        view = xmesh.createView($("scene"), $("marks"), picked);
+        if (!view) x.toast(x.i18n.t("view.none"), "danger", 10000);
+
+        x.i18n.apply();
+        switches();
+        methods();
+        x.i18n.onChange(() => {
+            switches();
+            methods();
+            drawList();
+            drawProject();
+        });
+        x.theme.onChange(() => view && view.redraw());
+
+        $("build").addEventListener("click", () => build().catch(failed));
+        $("cancel").addEventListener("click", () => api("/api/cancel?name=", { method: "POST" }).catch(failed));
+        $("fit").addEventListener("click", () => view && view.fit());
+        $("keep").addEventListener("click", addSegment);
+        $("apply").addEventListener("click", () => applyScale().catch(failed));
+        $("clear").addEventListener("click", clearPoints);
+        $("side").addEventListener("input", () => state.current && drawScale());
+        for (const id of ["format", "exportUnit"]) $(id).addEventListener("change", () => state.current && drawProject());
+        window.addEventListener("hashchange", () => open(decodeURIComponent(window.location.hash.slice(1))).catch(failed));
+
+        state.projects = await api("/api/projects");
+        await follow();
+        await open(decodeURIComponent(window.location.hash.slice(1)));
+    }
+
+    document.addEventListener("DOMContentLoaded", () => start().catch(failed));
+})(window.x, window.xmesh);

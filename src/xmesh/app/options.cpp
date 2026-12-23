@@ -1,0 +1,134 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file options.cpp
+
+File Description:
+##  Split the command and its targets from the flags, then read them
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#define _Arguments
+#include <utils/utils.hpp>
+#include "xmesh/app/options.hpp"
+#include <algorithm>
+
+_nodiscard const std::vector<std::string>& xmesh::app::command_names(void)
+{
+    static const std::vector<std::string> names = {
+        "new", "import", "capture", "cameras", "build", "scale", "export", "list", "show", "delete", "marker", "view",
+    };
+
+    return names;
+}
+
+_nodiscard static std::optional<std::string> positive_hook(const std::string& option)
+{
+    if (utils::arguments::defaultDoubleParsingHook(option).has_value() || !(std::stod(option) > 0))
+        return "a number above 0 is expected, not " + option;
+    return std::nullopt;
+}
+
+void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
+{
+    const std::vector<std::tuple<std::string, std::string, std::string>> values = {
+        {"mode", "name", "new: object, place, import or turntable (default: import)"},
+        {"engine", "name", "build: openmvs, colmap-dense or alicevision"},
+        {"quality", "level", "build: preview, normal or high"},
+        {"unit", "unit", "export: m, cm or mm (default: of the format)"},
+        {"distance", "segments", "scale: 'x,y,z:x,y,z:length[mm|cm|m]', several separated by ';'"},
+        {"reference", "object", "scale: card or a4, with --corners"},
+        {"corners", "points", "scale: the 4 corners of the reference, 'x,y,z;...' in order around it"},
+        {"device", "device", "capture: camera to use (default: the first one)"},
+    };
+
+    parser.setDefaultUsage();
+    for (const auto &[name, value, description]: values)
+        parser.setFlag(name, {"", "", name, ""}, {{value, true, utils::arguments::defaultTrueParsingHook}}, description);
+    parser.setFlag("marker", {"", "", "marker", ""}, {{"mm", true, positive_hook}}, "scale, build: side of the printed markers of the scene");
+    parser.setFlag("interval", {"", "", "interval", ""}, {{"seconds", true, positive_hook}}, "capture: time between two photos (default: 1)");
+    parser.setFlag("count", {"", "", "count", ""}, {{"photos", true, utils::arguments::defaultSizetParsingHook}}, "capture: photos to take (default: 40)");
+    parser.setFlag("port", {"p", "", "port", "XMESH_PORT"}, {{"port", true, utils::arguments::defaultInt32ParsingHook}}, "view: port of the web viewer (default: a free one)");
+    parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
+    parser.setFlag("force", {"f", "", "force", ""}, {}, "export: replace the files that exist");
+    parser.setFlag("yes", {"y", "", "yes", ""}, {}, "delete: do not ask");
+    x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Web | x::app::CommonFlag::Json
+        | x::app::CommonFlag::Doctor | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);
+}
+
+// "-x" or "--x" of every flag that takes a value: the word after it is never a command or a target
+static std::vector<std::string> value_flags(const utils::arguments::ArgParser& parser)
+{
+    std::vector<std::string> names;
+
+    for (const auto &[_, flag]: parser.getFlags()) {
+        const auto &[shortName, fullName, longName, environment] = flag.flag;
+
+        if (flag.options.empty()) continue;
+        if (!shortName.empty()) names.push_back("-" + shortName);
+        if (!fullName.empty()) names.push_back("-" + fullName);
+        if (!longName.empty()) names.push_back("--" + longName);
+    }
+    return names;
+}
+
+_nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::ArgParser& parser, const int argc, const char* const argv[])
+{
+    const std::vector<std::string> valued = value_flags(parser);
+    std::vector<std::string> flags = {argc > 0 ? argv[0] : "xmesh"};
+    xmesh::app::Options options;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string argument = argv[i];
+        const bool value = std::find(valued.begin(), valued.end(), flags.back()) != valued.end();
+
+        if (value || argument.starts_with('-')) {
+            flags.push_back(argument);
+        } else if (options.command.empty()) {
+            const std::vector<std::string>& names = xmesh::app::command_names();
+
+            if (std::find(names.begin(), names.end(), argument) == names.end())
+                throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "unknown command " + argument + ", see xmesh --help");
+            options.command = argument;
+        } else {
+            options.targets.push_back(argument);
+        }
+    }
+
+    const utils::arguments::ParsedUsages usages = parser.parse(flags);
+
+    options.common = x::app::read_common(usages);
+    for (const auto &[id, _, values]: usages.front().arguments) {
+        const std::string value = values.empty() ? "" : values.front();
+
+        if (id == "mode") options.mode = value;
+        else if (id == "engine") options.engine = value;
+        else if (id == "quality") options.quality = value;
+        else if (id == "unit") options.unit = value;
+        else if (id == "distance") options.distance = value;
+        else if (id == "reference") options.reference = value;
+        else if (id == "corners") options.corners = value;
+        else if (id == "device") options.device = value;
+        else if (id == "marker") options.marker = std::stod(value);
+        else if (id == "interval") options.interval = std::stod(value);
+        else if (id == "count") options.count = std::stoull(value);
+        else if (id == "port") options.port = std::stoi(value);
+        else if (id == "no-gpu") options.noGpu = true;
+        else if (id == "force") options.force = true;
+        else if (id == "yes") options.yes = true;
+    }
+    if (options.port < 0 || options.port > 65535)
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "port: " + std::to_string(options.port));
+    return options;
+}

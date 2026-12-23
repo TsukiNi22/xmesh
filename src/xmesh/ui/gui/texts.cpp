@@ -1,0 +1,102 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file texts.cpp
+
+File Description:
+##  Words of the graphical interface
+\**************************************************************/
+
+#define _Attribute
+#include <utils/utils.hpp>
+#include "xmesh/ui/gui/texts.hpp"
+#include <array>
+
+struct Entry {
+    const char* key;
+    const char* en;
+    const char* fr;
+};
+
+static constexpr std::array TEXTS = {
+    Entry{"app.projects", "Projects", "Projets"},
+    Entry{"app.pick", "Choose or create a project", "Choisissez ou créez un projet"},
+    Entry{"project.new", "New project", "Nouveau projet"},
+    Entry{"project.name", "Name (letters, digits, - _ .)", "Nom (lettres, chiffres, - _ .)"},
+    Entry{"project.mode", "What is scanned", "Ce qui est scanné"},
+    Entry{"project.delete", "Delete project", "Supprimer le projet"},
+    Entry{"project.delete.ask", "Delete {name} with its photos and model? It cannot be undone.",
+        "Supprimer {name} avec ses photos et son modèle ? C'est définitif."},
+    Entry{"mode.object", "Object (walk around it)", "Objet (tourner autour)"},
+    Entry{"mode.place", "Place (walk through it)", "Lieu (le parcourir)"},
+    Entry{"mode.import", "Imported photos or video", "Photos ou vidéo importées"},
+    Entry{"mode.turntable", "Turntable (fixed camera)", "Plateau tournant (caméra fixe)"},
+
+    Entry{"capture.title", "Photos and model", "Photos et modèle"},
+    Entry{"capture.import", "Import photos or video", "Importer photos ou vidéo"},
+    Entry{"capture.files", "Photos and videos", "Photos et vidéos"},
+    Entry{"capture.record", "Record from a camera", "Enregistrer avec une caméra"},
+    Entry{"capture.camera", "Camera", "Caméra"},
+    Entry{"capture.count", "Photos to take (one per second)", "Photos à prendre (une par seconde)"},
+    Entry{"capture.nocamera", "No camera found", "Aucune caméra trouvée"},
+    Entry{"capture.recording", "REC - the camera is recording", "REC - la caméra enregistre"},
+    Entry{"capture.added", "{n} photos added", "{n} photos ajoutées"},
+    Entry{"capture.skipped", "{n} files skipped", "{n} fichiers ignorés"},
+    Entry{"build.start", "Build the model", "Construire le modèle"},
+    Entry{"build.again", "A model exists. Build it again?", "Un modèle existe. Le reconstruire ?"},
+    Entry{"build.done", "Model built", "Modèle construit"},
+    Entry{"job.cancel", "Cancel", "Annuler"},
+    Entry{"job.cancelled", "Cancelled", "Annulé"},
+    Entry{"job.close", "A job is running. Cancel it and close?", "Une tâche est en cours. L'annuler et fermer ?"},
+
+    Entry{"facts.photos", "{n} photos", "{n} photos"},
+    Entry{"facts.nomodel", "No model yet", "Pas encore de modèle"},
+    Entry{"facts.model", "{v} vertices, {t} triangles", "{v} sommets, {t} triangles"},
+    Entry{"facts.unscaled", "Unscaled: give a real distance", "Sans échelle : donnez une distance réelle"},
+    Entry{"facts.residual", "{n} measures, worst gap {mm} mm", "{n} mesures, écart maximal {mm} mm"},
+    Entry{"source.distance", "measured distance", "distance mesurée"},
+    Entry{"source.reference", "reference object", "objet de référence"},
+    Entry{"source.marker", "printed marker", "marqueur imprimé"},
+    Entry{"source.poses", "phone positions", "positions du téléphone"},
+
+    Entry{"scale.title", "Scale", "Échelle"},
+    Entry{"scale.distance", "Distance", "Distance"},
+    Entry{"scale.reference", "Object", "Objet"},
+    Entry{"scale.marker", "Marker", "Marqueur"},
+    Entry{"scale.distance.hint", "Click two points of the model, then give their real distance",
+        "Cliquez deux points du modèle, puis donnez leur distance réelle"},
+    Entry{"scale.reference.hint", "Click the 4 corners of the object, going around it",
+        "Cliquez les 4 coins de l'objet, en faisant le tour"},
+    Entry{"scale.marker.hint", "Print the marker, put it in the scene, and give the side of its black square",
+        "Imprimez le marqueur, posez-le dans la scène et donnez le côté de son carré noir"},
+    Entry{"scale.marker.missing", "This build cannot read markers (no OpenCV)", "Cette version ne lit pas les marqueurs (sans OpenCV)"},
+    Entry{"scale.card", "Bank card", "Carte bancaire"},
+    Entry{"scale.points", "{n} points", "{n} points"},
+    Entry{"scale.apply", "Apply scale", "Appliquer l'échelle"},
+    Entry{"scale.clear", "Clear points", "Effacer les points"},
+    Entry{"scale.save", "Save marker sheet", "Enregistrer le marqueur"},
+    Entry{"scale.done", "Scale applied", "Échelle appliquée"},
+
+    Entry{"export.title", "Export", "Export"},
+    Entry{"export.unit", "Unit", "Unité"},
+    Entry{"export.auto", "Of the format", "Du format"},
+    Entry{"export.button", "Export the model", "Exporter le modèle"},
+    Entry{"export.replace", "Files of this name exist. Replace them?", "Des fichiers de ce nom existent. Les remplacer ?"},
+    Entry{"export.done", "{n} files written", "{n} fichiers écrits"},
+};
+
+_cold void xmesh::ui::add_texts(x::design::Texts& texts)
+{
+    for (const Entry& entry: TEXTS)
+        texts.add(entry.key, entry.en, entry.fr);
+}
