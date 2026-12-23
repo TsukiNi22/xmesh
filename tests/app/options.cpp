@@ -62,3 +62,17 @@ TEST(Options, Refusals) {
     EXPECT_TRUE(tests::tools::code_of([] {(void)read({"capture", "cup", "--interval", "0"});}).has_value());
     EXPECT_TRUE(tests::tools::code_of([] {(void)read({"list", "--nothing"});}).has_value());
 }
+
+TEST(Options, TheStepsOfACleanup) {
+    const xmesh::app::Options options = read({"clean", "cup", "--floor", "--holes", "--faces", "5000", "--crop", "0,0,0:1,1,1"});
+
+    EXPECT_EQ(options.targets, (std::vector<std::string>{"cup"}));
+    EXPECT_TRUE(options.floor);
+    EXPECT_TRUE(options.holes);
+    EXPECT_FALSE(options.solid);
+    EXPECT_FALSE(options.reset);
+    EXPECT_EQ(options.faces, 5000u);
+    EXPECT_EQ(options.crop, "0,0,0:1,1,1");
+    EXPECT_EQ(read({"merge", "cup", "cup2"}).command, "merge");
+    EXPECT_EQ(read({"masks", "cup", "--background", "empty.jpg"}).background, "empty.jpg");
+}

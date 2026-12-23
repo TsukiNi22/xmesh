@@ -3,7 +3,7 @@ set(TARGET xmesh)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.3.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -78,6 +78,7 @@ set(SRC
 
     ## App
     src/xmesh/app/commands.cpp
+    src/xmesh/app/edit.cpp
     src/xmesh/app/doctor.cpp
     src/xmesh/app/link.cpp
 
@@ -100,10 +101,17 @@ set(SRC_SHARED
 
     ## Core (sub-part: geometry)
     src/xmesh/core/geometry/align.cpp
+    src/xmesh/core/geometry/PointTree.cpp
+    src/xmesh/core/geometry/triangle.cpp
 
     ## Core (sub-part: mesh)
     src/xmesh/core/mesh/Mesh.cpp
     src/xmesh/core/mesh/pick.cpp
+    src/xmesh/core/mesh/topology.cpp
+    src/xmesh/core/mesh/cleanup.cpp
+    src/xmesh/core/mesh/decimate.cpp
+    src/xmesh/core/mesh/solid.cpp
+    src/xmesh/core/mesh/merge.cpp
 
     ## Core (sub-part: export)
     src/xmesh/core/export/files.cpp
@@ -116,6 +124,7 @@ set(SRC_SHARED
     src/xmesh/core/capture/Capture.cpp
     src/xmesh/core/capture/import.cpp
     src/xmesh/core/capture/record.cpp
+    src/xmesh/core/capture/masks.cpp
 
     ## Core (sub-part: recon, everything that knows the engines)
     src/xmesh/core/recon/Pipeline.cpp
@@ -133,6 +142,7 @@ set(SRC_SHARED
     src/xmesh/core/project/settings.cpp
     src/xmesh/core/project/Project.cpp
     src/xmesh/core/project/build.cpp
+    src/xmesh/core/project/edit.cpp
     src/xmesh/core/project/summary.cpp
 
     ## Core (sub-part: compute, the link between a phone, a machine and the one that computes)
@@ -184,6 +194,7 @@ if(XMESH_WITH_GUI)
         src/xmesh/ui/gui/window/tasks.cpp
         src/xmesh/ui/gui/window/scale.cpp
         src/xmesh/ui/gui/window/files.cpp
+        src/xmesh/ui/gui/window/edit.cpp
     )
 else()
     list(APPEND SRC src/xmesh/ui/gui/none.cpp)

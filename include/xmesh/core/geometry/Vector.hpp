@@ -117,6 +117,14 @@ _nodiscard inline xmesh::geometry::Similarity compose(const xmesh::geometry::Sim
     return {then.scale * first.scale, then.rotation * first.rotation, then.apply(first.translation)};
 }
 
+// The similarity undoing `a`
+_nodiscard inline xmesh::geometry::Similarity inverse(const xmesh::geometry::Similarity& a)
+{
+    const xmesh::geometry::Mat3 back = transposed(a.rotation);
+
+    return {1.0 / a.scale, back, back * a.translation * (-1.0 / a.scale)};
+}
+
 // Rotation bringing the direction `from` onto `to`
 _nodiscard inline xmesh::geometry::Mat3 rotation_between(const xmesh::geometry::Vec3& from, const xmesh::geometry::Vec3& to)
 {

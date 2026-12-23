@@ -118,7 +118,7 @@ _nodiscard xmesh::mesh::Mesh xmesh::project::Project::loadModel(void) const
 {
     if (!this->hasModel()) refuse(utils::exception::InternalCode::Read, "the model of " + this->name() + " is not built yet");
 
-    xmesh::mesh::Mesh mesh = xmesh::io::load_mesh(this->modelFile());
+    xmesh::mesh::Mesh mesh = xmesh::io::load_mesh(this->edited() ? this->editedFile() : this->modelFile());
 
     xmesh::mesh::transform(mesh, this->transform());
     mesh.scaled = this->estimate().source != xmesh::scale::Source::None;
@@ -129,6 +129,7 @@ void xmesh::project::Project::saveModel(const xmesh::mesh::Mesh& mesh) const
 {
     const std::filesystem::path folder = this->modelFile().parent_path();
 
+    this->revert(); // edits of the previous model
     (void)std::filesystem::remove_all(folder); // the textures of a previous model
     (void)std::filesystem::create_directories(folder);
 
@@ -136,6 +137,24 @@ void xmesh::project::Project::saveModel(const xmesh::mesh::Mesh& mesh) const
     xmesh::mesh::Mesh raw = mesh;
     raw.scaled = false;
     (void)xmesh::io::save_mesh(raw, this->modelFile(), std::nullopt, true);
+}
+
+void xmesh::project::Project::saveEdited(const xmesh::mesh::Mesh& mesh) const
+{
+    const std::filesystem::path folder = this->editedFile().parent_path();
+    const std::filesystem::path next = this->_folder / "edited.new";
+    xmesh::mesh::Mesh raw = mesh;
+
+    // Stored like the model of the engines: a later change of scale applies to both
+    xmesh::mesh::transform(raw, inverse(this->transform()));
+    raw.scaled = false;
+
+    // Written aside first: the previous edit stays when the disk is full
+    (void)std::filesystem::remove_all(next);
+    (void)std::filesystem::create_directories(next);
+    (void)xmesh::io::save_mesh(raw, next / this->editedFile().filename(), std::nullopt, true);
+    this->revert();
+    std::filesystem::rename(next, folder);
 }
 
 _nodiscard bool xmesh::project::valid_name(std::string_view name)

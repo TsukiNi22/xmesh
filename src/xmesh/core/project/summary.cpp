@@ -35,6 +35,7 @@ _nodiscard xmesh::project::Summary xmesh::project::summarize(const xmesh::projec
     summary.mode = xmesh::capture::mode_name(capture.mode);
     summary.photos = xmesh::capture::list_images(capture).size();
     summary.built = project.hasModel();
+    summary.edited = project.edited();
     summary.estimate = project.estimate();
     if (!withModel || !summary.built) return summary;
 
@@ -53,6 +54,7 @@ _nodiscard x::app::Value xmesh::project::summary_json(const xmesh::project::Summ
         {"mode", summary.mode},
         {"photos", summary.photos},
         {"built", summary.built},
+        {"edited", summary.edited},
         {"scale", {
             {"source", xmesh::scale::source_name(summary.estimate.source)},
             {"factor", summary.estimate.factor},
@@ -84,7 +86,7 @@ _nodiscard std::string xmesh::project::size_text(const xmesh::project::Summary& 
 _nodiscard std::string xmesh::project::summary_text(const xmesh::project::Summary& summary)
 {
     std::string text = std::format("name: {}\nmode: {}\nphotos: {}\nmodel: {}\n", summary.name, summary.mode, summary.photos,
-        summary.built ? "built" : "not built");
+        summary.built ? (summary.edited ? "built, edited" : "built") : "not built");
 
     if (summary.vertices > 0) text += std::format("vertices: {}\ntriangles: {}\nsize: {}\n", summary.vertices, summary.triangles, xmesh::project::size_text(summary));
     if (!summary.scaled()) return text + "scale: unscaled\n";

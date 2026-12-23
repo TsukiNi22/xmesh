@@ -47,6 +47,18 @@ struct Options {
     std::string reference;
     std::string corners;
     std::string device;
+    /* masks, clean, merge */
+    std::string background; // photo of the scene without the object
+    std::string crop; // "x,y,z:x,y,z"
+    std::string points; // of the merged pass
+    std::string onto; // the same places on the project
+    std::size_t faces = 0; // 0 = as it is
+    bool floor = false;
+    bool pieces = false;
+    bool holes = false;
+    bool smooth = false;
+    bool solid = false;
+    bool reset = false;
     /* serve, send, jobs */
     std::string code; // pairing code of the node
     std::string address; // the node listens on

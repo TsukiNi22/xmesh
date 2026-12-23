@@ -28,7 +28,7 @@ _nodiscard const std::vector<std::string>& xmesh::app::command_names(void)
 {
     static const std::vector<std::string> names = {
         "new", "import", "capture", "cameras", "build", "scale", "export", "list", "show", "delete", "marker", "view",
-        "serve", "send", "jobs", "devices",
+        "serve", "send", "jobs", "devices", "masks", "clean", "merge",
     };
 
     return names;
@@ -54,6 +54,10 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
         {"device", "device", "capture: camera to use (default: the first one)"},
         {"code", "code", "send, jobs: pairing code shown by the node"},
         {"address", "ip", "serve: address listened on (default: every interface)"},
+        {"background", "photo", "masks: photo of the scene without the object, taken from the same place"},
+        {"crop", "box", "clean: keep what is inside 'x,y,z:x,y,z' (two opposite corners)"},
+        {"points", "points", "merge: 3 or more places of the added pass, 'x,y,z;...', when the fit fails"},
+        {"onto", "points", "merge: the same places on the model of the project, in the same order"},
     };
 
     parser.setDefaultUsage();
@@ -63,8 +67,15 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setFlag("interval", {"", "", "interval", ""}, {{"seconds", true, positive_hook}}, "capture: time between two photos (default: 1)");
     parser.setFlag("count", {"", "", "count", ""}, {{"photos", true, utils::arguments::defaultSizetParsingHook}}, "capture: photos to take (default: 40)");
     parser.setFlag("port", {"p", "", "port", "XMESH_PORT"}, {{"port", true, utils::arguments::defaultInt32ParsingHook}}, "view: port of the web viewer (default: a free one), serve: port of the node");
+    parser.setFlag("faces", {"", "", "faces", ""}, {{"triangles", true, utils::arguments::defaultSizetParsingHook}}, "clean: most triangles kept");
+    parser.setFlag("floor", {"", "", "floor", ""}, {}, "clean: remove the floor or table under the object");
+    parser.setFlag("pieces", {"", "", "pieces", ""}, {}, "clean: remove the small loose pieces");
+    parser.setFlag("holes", {"", "", "holes", ""}, {}, "clean: close the holes");
+    parser.setFlag("smooth", {"", "", "smooth", ""}, {}, "clean: smooth the surface");
+    parser.setFlag("solid", {"", "", "solid", ""}, {}, "clean: closed solid for printing, the texture is lost");
+    parser.setFlag("reset", {"", "", "reset", ""}, {}, "clean: back to the model of the build");
     parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
-    parser.setFlag("force", {"f", "", "force", ""}, {}, "export, send, jobs: replace the files that exist");
+    parser.setFlag("force", {"f", "", "force", ""}, {}, "export, send, jobs: replace the files that exist, masks: compute them again");
     parser.setFlag("yes", {"y", "", "yes", ""}, {}, "delete: do not ask");
     parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a device that is not trusted also needs a yes here");
     x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Web | x::app::CommonFlag::Json
@@ -126,6 +137,17 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "device") options.device = value;
         else if (id == "code") options.code = value;
         else if (id == "address") options.address = value;
+        else if (id == "background") options.background = value;
+        else if (id == "crop") options.crop = value;
+        else if (id == "points") options.points = value;
+        else if (id == "onto") options.onto = value;
+        else if (id == "faces") options.faces = std::stoull(value);
+        else if (id == "floor") options.floor = true;
+        else if (id == "pieces") options.pieces = true;
+        else if (id == "holes") options.holes = true;
+        else if (id == "smooth") options.smooth = true;
+        else if (id == "solid") options.solid = true;
+        else if (id == "reset") options.reset = true;
         else if (id == "marker") options.marker = std::stod(value);
         else if (id == "interval") options.interval = std::stod(value);
         else if (id == "count") options.count = std::stoull(value);

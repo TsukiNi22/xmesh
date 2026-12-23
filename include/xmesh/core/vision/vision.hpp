@@ -52,6 +52,8 @@ _nodiscard std::string marker_svg(const int id, const double size);
 // White = the object, black = the rest, as PNG. `background` is a photo without the object, empty: guessed from the frame.
 // Throws Read / Write, InvalidAction without OpenCV
 void write_mask(const std::filesystem::path& image, const std::filesystem::path& background, const std::filesystem::path& mask);
+// Copy of the photo with what its mask leaves out painted black. Throws like write_mask
+void paint_masked(const std::filesystem::path& image, const std::filesystem::path& mask, const std::filesystem::path& output);
 
 } // namespace end
 

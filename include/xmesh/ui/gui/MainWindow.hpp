@@ -36,12 +36,15 @@ File Description:
     #include <QListWidget>                    // QListWidget
     #include <QMainWindow>                    // QMainWindow
     #include <functional>                     // std::function
+    #include <QCheckBox>                      // QCheckBox
+    #include <QSpinBox>                       // QSpinBox
     #include <optional>                       // std::optional
     #include <QTimer>                         // QTimer
     #include <QLabel>                         // QLabel
     #include <memory>                         // std::unique_ptr
     #include <string>                         // std::string
     #include <vector>                         // std::vector
+    #include <array>                          // std::array
 
 namespace xmesh::ui { // namespace start
 
@@ -49,7 +52,7 @@ namespace xmesh::ui { // namespace start
 /* CLASS */
 
 /*
- * One long task at a time (import, record, build), in its own thread: the window polls it.
+ * One long task at a time (import, record, build, cleanup, merge), in its own thread: the window polls it.
  * The widgets are made again when the language changes
 */
 class MainWindow: public QMainWindow {
@@ -58,6 +61,8 @@ class MainWindow: public QMainWindow {
         x::design::Texts _texts;
         std::optional<xmesh::project::Project> _project;
         bool _built = false; // the shown project has a model
+        bool _edited = false; // cleaned or merged since
+        bool _turntable = false; // its photos need masks
 
         /* widgets */
         QListWidget* _list = nullptr;
@@ -91,6 +96,13 @@ class MainWindow: public QMainWindow {
 
         /* export */
         QString _unit = "auto";
+
+        /* cleanup */
+        QWidget* _edit = nullptr;
+        std::array<QCheckBox*, 6> _steps = {}; // crop, floor, pieces, holes, smooth, solid
+        QSpinBox* _faces = nullptr; // 0 = all
+        QPushButton* _revert = nullptr;
+        QPushButton* _background = nullptr; // turntable only
 
         // ------------ Function ---------- //
         /* window */
@@ -127,6 +139,13 @@ class MainWindow: public QMainWindow {
         void save_(void);
         void remove_(void);
         void remember_(const std::function<void(xmesh::project::Settings&)>& change);
+
+        /* cleanup */
+        _cold QWidget* editPanel_(void);
+        void clean_(void);
+        void merge_(void);
+        void revert_(void);
+        void background_(void); // the photo without the object, then the masks
 
     protected:
         // ---------- Pre-Function -------- //

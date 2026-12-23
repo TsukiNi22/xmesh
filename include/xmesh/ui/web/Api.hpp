@@ -39,12 +39,13 @@ namespace xmesh::ui { // namespace start
 
 /*
  * No socket and no session here: the server checks who asks, then calls handle().
- * One build at a time, its project cannot be rescaled meanwhile. Not thread safe
+ * One task at a time (build, cleanup, merge), its project cannot be rescaled meanwhile. Not thread safe
 */
 class Api {
     private:
         const xmesh::project::Context& _context;
         std::string _building; // project of _job
+        std::string _kind; // of _job: build, clean, merge
         std::unique_ptr<x::app::Job> _job; // last: cancelled and joined first
 
         // ---------- Pre-Function -------- //
@@ -56,6 +57,9 @@ class Api {
         _nodiscard x::net::Response scale_(const x::net::Request& request);
         _nodiscard x::net::Response export_(const x::net::Request& request) const;
         _nodiscard x::net::Response build_(const x::net::Request& request);
+        _nodiscard x::net::Response clean_(const x::net::Request& request);
+        _nodiscard x::net::Response merge_(const x::net::Request& request);
+        _nodiscard x::net::Response revert_(const x::net::Request& request);
         _nodiscard x::net::Response state_(void) const;
         _nodiscard x::net::Response route_(const x::net::Request& request);
 

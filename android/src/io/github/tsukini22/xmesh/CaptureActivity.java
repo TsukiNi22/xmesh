@@ -38,6 +38,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 	private static final double TURN = Math.toRadians(12); // between two photos of a covered direction
 	private static final long INTERVAL = 700; // ms between two automatic photos
 	private static final long WALK = 1500; // ms: in a room the phone moves without turning
+	private static final long STEP = 1500; // ms: the object turns, the phone does not move
 
 	private final ExecutorService _files = Executors.newSingleThreadExecutor();
 	private final float[] _rotation = new float[9];
@@ -52,8 +53,10 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 	private TextView _indicator;
 	private Button _mode;
 	private Button _auto;
+	private Button _background; // turntable only
 
-	private boolean _place = false; // inside a room, else around an object
+	private String _kind = "object"; // object (walked around), place (a room), turntable (the object turns)
+	private boolean _empty = false; // the photo asked is the scene without the object
 	private boolean _running = false; // photos taken by themselves
 	private boolean _busy = false; // a photo asked and not yet read
 	private boolean _manual = false; // the photo asked was asked by hand
@@ -74,7 +77,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		this.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		this._sensors = (SensorManager) this.getSystemService(SENSOR_SERVICE);
 		this._session = new CaptureSession(new CaptureStore(this));
-		this._guide = new Guide(this._place);
+		this._guide = new Guide(false);
 		this.setContentView(this.build());
 		if (Build.VERSION.SDK_INT >= 23 && this.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
 			this.requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISSION);
@@ -106,7 +109,8 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		root.addView(this._coverage, new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 		((FrameLayout.LayoutParams) this._coverage.getLayoutParams()).bottomMargin = size / 2;
 
-		this._mode = this.button(bottom, "", view -> this.toggleMode());
+		this._mode = this.button(bottom, "", view -> this.nextMode());
+		this._background = this.button(bottom, tr("Empty shot", "Fond vide"), view -> this.shootEmpty());
 		this._auto = this.button(bottom, "", view -> this.toggleAuto());
 		this.button(bottom, tr("Photo", "Photo"), view -> this.shoot(true));
 		this.button(bottom, tr("Save", "Enregistrer"), view -> this.finishCapture());
@@ -136,16 +140,36 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 	private void status(String message) {
 		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours") : tr("paused", "en pause"));
 		this._indicator.setTextColor(this._running ? 0xfff0a742 : Color.WHITE);
-		this._status.setText(this._session.count() + " " + tr("photos", "photos") + " · " + this._guide.percent() + " %"
+		boolean turntable = this._kind.equals("turntable");
+
+		// The directions covered mean nothing when the phone does not move
+		this._status.setText(this._session.count() + " " + tr("photos", "photos")
+			+ (turntable ? "" : " · " + this._guide.percent() + " %")
 			+ (message.isEmpty() ? "" : " · " + message));
-		this._mode.setText(this._place ? tr("Room", "Pièce") : tr("Object", "Objet"));
+		this._coverage.setVisibility(turntable ? View.GONE : View.VISIBLE);
+		this._background.setVisibility(turntable ? View.VISIBLE : View.GONE);
+		if (turntable) this._mode.setText(tr("Turntable", "Plateau"));
+		else this._mode.setText(this._kind.equals("place") ? tr("Room", "Pièce") : tr("Object", "Objet"));
 		this._auto.setText(this._running ? tr("Pause", "Pause") : tr("Start", "Démarrer"));
 	}
 
-	private void toggleMode() {
-		this._place = !this._place;
-		this._guide = new Guide(this._place); // the rings mean other heights
+	// Object, room, turntable, and again
+	private void nextMode() {
+		if (this._kind.equals("object")) this._kind = "place";
+		else this._kind = this._kind.equals("place") ? "turntable" : "object";
+		this._guide = new Guide(this._kind.equals("place")); // the rings mean other heights
 		this._last = null;
+		this._running = false; // the phone has to be put down, or taken back
+		this.status(this._kind.equals("turntable")
+			? tr("fix the phone, take an empty shot, then turn the object", "fixez le téléphone, prenez le fond vide, puis tournez l'objet") : "");
+	}
+
+	// The scene without the object, what the masks are cut against
+	private void shootEmpty() {
+		if (this._busy) return; // the answer to come is of another photo
+		this._running = false;
+		this.shoot(true);
+		this._empty = this._busy;
 		this.status("");
 	}
 
@@ -163,6 +187,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		}
 		if (!this._camera.shoot()) return;
 		this._busy = true;
+		this._empty = false;
 		this._manual = manual;
 		this._shot = this._direction;
 		this._time = SystemClock.elapsedRealtime();
@@ -224,6 +249,10 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		boolean blurred = this._guide.blurred(sharpness);
 
 		this._busy = false;
+		if (this._empty) {
+			this.keepEmpty(jpeg);
+			return;
+		}
 		if (blurred && !this._manual) {
 			this.status(tr("blurred, not kept: move slower", "flou, non gardée : bougez moins vite"));
 			return;
@@ -249,6 +278,18 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		this.status(blurred ? tr("kept, but looks blurred", "gardée, mais semble floue") : "");
 	}
 
+	private void keepEmpty(byte[] jpeg) {
+		this._empty = false;
+		this._files.execute(() -> {
+			try {
+				this._session.writeBackground(jpeg);
+			} catch (IOException e) {
+				this.runOnUiThread(() -> this.status(tr("not written: ", "non écrite : ") + e.getMessage()));
+			}
+		});
+		this.status(tr("empty shot kept: put the object, then start", "fond vide gardé : posez l'objet, puis démarrez"));
+	}
+
 	// ---------- The sensors ----------
 
 	@Override
@@ -271,8 +312,9 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		long elapsed = SystemClock.elapsedRealtime() - this._time;
 
 		if (this._busy || this._speed > STILL || elapsed < INTERVAL) return false;
+		if (this._kind.equals("turntable")) return elapsed >= STEP;
 		if (this._last == null) return true;
-		if (this._place && elapsed >= WALK) return true;
+		if (this._kind.equals("place") && elapsed >= WALK) return true;
 
 		double azimuth = Math.IEEEremainder(this._direction[0] - this._last[0], 2 * Math.PI);
 		double turned = Math.hypot(azimuth * Math.cos(this._direction[1]), this._direction[1] - this._last[1]);
@@ -310,7 +352,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 	}
 
 	private void save() {
-		String mode = this._place ? "place" : "object";
+		String mode = this._kind;
 		String camera = this.camera();
 
 		this._saving = true;

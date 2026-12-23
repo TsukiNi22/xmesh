@@ -150,7 +150,10 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
 
     buttons->addWidget(import);
     buttons->addWidget(record);
+    this->_background = x::ui::make_button(this->tr_("capture.background"));
+    buttons->addWidget(this->_background);
     buttons->addWidget(build);
+    QObject::connect(this->_background, &QPushButton::clicked, this, [this]() {this->background_();});
     QObject::connect(import, &QPushButton::clicked, this, [this]() {this->import_();});
     QObject::connect(record, &QPushButton::clicked, this, [this]() {this->record_();});
     QObject::connect(build, &QPushButton::clicked, this, [this]() {this->rebuild_();});
@@ -172,6 +175,8 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     column->addWidget(card);
     this->_scale = this->scalePanel_();
     column->addWidget(this->_scale);
+    this->_edit = this->editPanel_();
+    column->addWidget(this->_edit);
     this->_export = this->exportPanel_();
     column->addWidget(this->_export);
     this->_delete = x::ui::make_button(this->tr_("project.delete"), x::ui::ButtonKind::Danger);
@@ -213,6 +218,8 @@ void xmesh::ui::MainWindow::select_(const std::string& name)
 void xmesh::ui::MainWindow::show_(const bool keep_camera)
 {
     this->_built = false;
+    this->_edited = false;
+    this->_turntable = false;
     this->_view->setMesh(std::nullopt);
     this->_view->setMarks({}, false);
     this->_title->setText("xmesh");
@@ -227,6 +234,8 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
 
         this->_title->setText(QString::fromStdString(summary.name));
         this->_built = summary.built;
+        this->_edited = summary.edited;
+        this->_turntable = summary.mode == "turntable";
         if (summary.built) {
             QGuiApplication::setOverrideCursor(Qt::WaitCursor);
 
@@ -254,6 +263,7 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
         } else if (summary.built) {
             lines << this->tr_("facts.unscaled");
         }
+        if (summary.edited) lines << this->tr_("facts.edited");
         this->_facts->setText(lines.join('\n'));
     });
     this->state_();
@@ -269,6 +279,9 @@ void xmesh::ui::MainWindow::state_(void)
     this->_capture->setEnabled(open && !running);
     this->_scale->setEnabled(open && !here);
     this->_export->setEnabled(open && this->_built && !here);
+    this->_edit->setEnabled(open && this->_built && !running); // one task at a time
+    this->_revert->setVisible(open && this->_edited);
+    this->_background->setVisible(open && this->_turntable);
     this->_delete->setEnabled(open && !here);
     this->_progress->setVisible(running);
     this->_step->setVisible(running);

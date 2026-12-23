@@ -35,13 +35,17 @@ final class XcapWriter {
 		}
 	}
 
-	// folder: manifest.toml, camera.json and images/. The archive appears once it is whole
+	// folder: manifest.toml, camera.json, images/ and, when taken, background.jpg. The archive appears once it is whole
 	static void pack(File folder, File archive) throws IOException {
 		File partial = new File(archive.getPath() + ".part");
 
 		try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(partial))) {
 			store(zip, new File(folder, "manifest.toml"), "manifest.toml");
 			store(zip, new File(folder, "camera.json"), "camera.json");
+
+			File background = new File(folder, "background.jpg");
+
+			if (background.isFile()) store(zip, background, "background.jpg");
 
 			File[] images = new File(folder, "images").listFiles();
 

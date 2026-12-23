@@ -45,7 +45,7 @@ _nodiscard std::vector<xmesh::recon::Step> AliceVision::plan(const xmesh::recon:
     const std::filesystem::path output = space.work / "meshroom";
 
     return {{"alicevision", this->_tools.program("meshroom_batch"),
-        {"--input", space.images.string(), "--output", output.string(), "--cache", (space.work / "meshroom-cache").string()},
+        {"--input", (space.painted.empty() ? space.images : space.painted).string(), "--output", output.string(), "--cache", (space.work / "meshroom-cache").string()},
         this->result(space), {output}, {}}};
 }
 

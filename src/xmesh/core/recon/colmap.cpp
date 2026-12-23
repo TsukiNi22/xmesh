@@ -81,7 +81,7 @@ _nodiscard std::vector<xmesh::recon::Step> ColmapPoses::plan(const xmesh::recon:
             {"mapper", "--database_path", database, "--image_path", space.images.string(), "--output_path", sparse.string()},
             sparse / "0", {sparse}, [sparse](void) {xmesh::recon::keep_largest_model(sparse);}},
         {"colmap-undistort", program,
-            {"image_undistorter", "--image_path", space.images.string(), "--input_path", (sparse / "0").string(),
+            {"image_undistorter", "--image_path", (space.painted.empty() ? space.images : space.painted).string(), "--input_path", (sparse / "0").string(),
              "--output_path", space.dense().string(), "--output_type", "COLMAP", "--max_image_size", size},
             space.dense() / "images", {space.dense()}, {}},
         {"colmap-text", program,

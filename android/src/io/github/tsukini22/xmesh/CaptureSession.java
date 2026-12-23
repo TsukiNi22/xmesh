@@ -49,6 +49,14 @@ final class CaptureSession {
 		}
 	}
 
+	// The scene without the object (turntable), one a capture: the last one taken
+	void writeBackground(byte[] jpeg) throws IOException {
+		if (!this._folder.isDirectory() && !this._folder.mkdirs()) throw new IOException("folder not made");
+		try (FileOutputStream out = new FileOutputStream(new File(this._folder, "background.jpg"))) {
+			out.write(jpeg);
+		}
+	}
+
 	// Saved as one .xcap, the folder removed once the archive is whole
 	String save(String mode, String device, String camera) throws IOException {
 		String created = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date());

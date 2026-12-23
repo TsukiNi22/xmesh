@@ -28,6 +28,8 @@ File Description:
 #include <cstdio>
 
 static constexpr int WIDTH = 1000; // of the copies measured or segmented
+// Pixels as stored, like COLMAP reads them: a mask turned by the EXIF orientation would not fit its photo
+static constexpr int STORED = cv::IMREAD_COLOR | cv::IMREAD_IGNORE_ORIENTATION;
 
 static cv::Mat load(const std::filesystem::path& image, const int flags)
 {
@@ -126,9 +128,27 @@ _nodiscard std::string xmesh::vision::marker_svg(const int id, const double size
     return svg + "</svg>\n";
 }
 
+// A marker is part of what is rebuilt, the scale is measured on it: kept in the mask with its white margin
+static void keep_markers(const cv::Mat& image, cv::Mat& mask)
+{
+    cv::aruco::ArucoDetector detector(cv::aruco::getPredefinedDictionary(cv::aruco::DICT_4X4_50));
+    std::vector<std::vector<cv::Point2f>> corners;
+    std::vector<int> ids;
+
+    detector.detectMarkers(image, corners, ids);
+    for (const std::vector<cv::Point2f>& quad: corners) {
+        const cv::Point2f centre = (quad[0] + quad[1] + quad[2] + quad[3]) * 0.25f;
+        std::vector<cv::Point> wider;
+
+        for (const cv::Point2f& corner: quad)
+            wider.emplace_back(centre + (corner - centre) * 1.4f);
+        cv::fillConvexPoly(mask, wider, cv::Scalar(255));
+    }
+}
+
 void xmesh::vision::write_mask(const std::filesystem::path& image, const std::filesystem::path& background, const std::filesystem::path& mask)
 {
-    const cv::Mat full = load(image, cv::IMREAD_COLOR);
+    const cv::Mat full = load(image, STORED);
     const cv::Mat small = reduced(full);
     cv::Mat result;
 
@@ -137,7 +157,7 @@ void xmesh::vision::write_mask(const std::filesystem::path& image, const std::fi
         cv::Mat difference;
         cv::Mat channels[3];
 
-        cv::resize(load(background, cv::IMREAD_COLOR), empty, small.size(), 0, 0, cv::INTER_AREA);
+        cv::resize(load(background, STORED), empty, small.size(), 0, 0, cv::INTER_AREA);
         cv::absdiff(small, empty, difference);
         cv::split(difference, channels); // xstyle: ignore CPP-UNCHECKED-RETURN (cv::split returns nothing)
         result = cv::max(channels[0], cv::max(channels[1], channels[2]));
@@ -160,6 +180,20 @@ void xmesh::vision::write_mask(const std::filesystem::path& image, const std::fi
     cv::morphologyEx(result, result, cv::MORPH_CLOSE, kernel);
     cv::dilate(result, result, kernel);
     cv::resize(result, result, full.size(), 0, 0, cv::INTER_NEAREST);
+    keep_markers(full, result);
     if (!cv::imwrite(mask.string(), result))
         throw utils::exception::ErrorException(utils::exception::InternalCode::Write, "can't write " + mask.string());
+}
+
+void xmesh::vision::paint_masked(const std::filesystem::path& image, const std::filesystem::path& mask, const std::filesystem::path& output)
+{
+    const cv::Mat full = load(image, STORED);
+    const cv::Mat kept = load(mask, cv::IMREAD_GRAYSCALE);
+    cv::Mat result = cv::Mat::zeros(full.size(), full.type());
+
+    if (kept.size() != full.size())
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "mask of another size than " + image.string());
+    full.copyTo(result, kept);
+    if (!cv::imwrite(output.string(), result, {cv::IMWRITE_JPEG_QUALITY, 95}))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::Write, "can't write " + output.string());
 }

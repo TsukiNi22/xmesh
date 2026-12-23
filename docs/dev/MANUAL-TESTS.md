@@ -17,7 +17,13 @@ What no unit test covers. None was done yet.
 - `serve --confirm`: a new device is asked; `devices revoke <id>` closes its access
 - Web page of the node in a browser: pair, send a `.xcap`, show and download the model
 
+## Turntable, merge and cleanup
+- Turntable scan of a small object, masks with and without the empty shot: the object alone is rebuilt
+- Two passes of it (standing, on its side), `xmesh merge`; when the fit fails, again with `--points` and `--onto`
+- `xmesh clean --floor --solid`, export STL, open it in a slicer: watertight, right size, print it
+
 ## Android
+- Turntable mode: empty shot first, one photo every 1.5 s while the object turns
 - Build the APK with `build_apk.sh android/app.conf`, run `android/check.sh`
 - Scan an object, then a room: coverage and blur guide, indicator visible while capturing
 - Leave with the back gesture: keep, delete or continue

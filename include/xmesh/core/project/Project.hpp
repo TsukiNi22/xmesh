@@ -60,19 +60,24 @@ class Project {
         // Distances measured on the shown model. Throws InvalidArgument: no usable segment
         xmesh::scale::Estimate rescale(std::span<const xmesh::scale::Segment> segments, const xmesh::scale::Source source);
         /* model */
-        _nodiscard xmesh::mesh::Mesh loadModel(void) const; // transformed. Throws Read: not built yet
-        void saveModel(const xmesh::mesh::Mesh& mesh) const; // as the engines gave it, not transformed
+        _nodiscard xmesh::mesh::Mesh loadModel(void) const; // edited if it was, transformed. Throws Read: not built yet
+        void saveModel(const xmesh::mesh::Mesh& mesh) const; // as the engines gave it, not transformed: the edits are dropped
+        // The shown model after an edit, kept beside the one of the engines
+        void saveEdited(const xmesh::mesh::Mesh& mesh) const;
         // ------------ Function ---------- //
         /* files */
         _nodiscard inline xmesh::capture::Capture capture(void) const {return xmesh::capture::load_capture(this->captureFolder());}; // throws Read: no capture yet
         /* model */
         _nodiscard inline bool hasModel(void) const {return std::filesystem::is_regular_file(this->modelFile());};
+        _nodiscard inline bool edited(void) const   {return std::filesystem::is_regular_file(this->editedFile());};
+        inline void revert(void) const              {(void)std::filesystem::remove_all(this->editedFile().parent_path());}; // back to the model of the engines
         /* getter */
         _nodiscard inline const std::filesystem::path& folder(void) const  {return this->_folder;};
         _nodiscard inline std::string name(void) const                     {return this->_folder.filename().string();};
         _nodiscard inline std::filesystem::path captureFolder(void) const  {return this->_folder / "capture";};
         _nodiscard inline std::filesystem::path workFolder(void) const     {return this->_folder / "work";};
         _nodiscard inline std::filesystem::path modelFile(void) const      {return this->_folder / "model" / "model.obj";};
+        _nodiscard inline std::filesystem::path editedFile(void) const     {return this->_folder / "edited" / "model.obj";};
         _nodiscard inline std::filesystem::path logFile(void) const        {return this->_folder / "build.log";};
         _nodiscard inline std::filesystem::path checkpointFile(void) const {return this->_folder / "checkpoint.json";};
         _nodiscard inline x::app::Document& document(void)                 {return this->_document;};

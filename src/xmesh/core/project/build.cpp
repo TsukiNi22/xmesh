@@ -22,6 +22,7 @@ File Description:
 #include <utils/utils.hpp>
 #include "xmesh/core/capture/Capture.hpp"
 #include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/capture/masks.hpp"
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/recon/engines.hpp"
 #include "xmesh/core/vision/vision.hpp"
@@ -64,7 +65,7 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
 {
     const xmesh::capture::Capture capture = project.capture();
     const std::vector<std::string> images = xmesh::capture::list_images(capture);
-    const xmesh::recon::Workspace space = project.workspace();
+    xmesh::recon::Workspace space = project.workspace();
     const xmesh::recon::Toolbox tools = xmesh::project::toolbox(settings);
     const std::unique_ptr<xmesh::recon::IEngine> surface = xmesh::recon::make_engine(settings.engine, tools);
     xmesh::recon::Options options;
@@ -83,7 +84,17 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
         options.gpu = !machine.gpu.empty();
     }
     options.sequential = sequential(images);
-    options.masks = std::filesystem::is_directory(space.masks) && !std::filesystem::is_empty(space.masks);
+    // A turntable is rebuilt from the object alone: what does not turn would fix the cameras in place
+    if (capture.mode == xmesh::capture::Mode::Turntable && !xmesh::capture::all_masked(capture)) {
+        const xmesh::capture::MaskProgress masked = [&control](const std::size_t done, const std::size_t total) {
+            control.progress(done, total, "masks");
+        };
+
+        (void)xmesh::capture::make_masks(capture, false, masked, control.token());
+        if (control.cancelled()) return false;
+    }
+    options.masks = xmesh::capture::all_masked(capture);
+    if (options.masks && xmesh::vision::available()) space.painted = space.work / "painted";
     options.splatSteps = settings.splatSteps;
 
     if (surface->role() != xmesh::recon::Role::Full)
@@ -93,14 +104,20 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
 
     // Another set of photos starts from an empty work folder: the engines would mix both
     std::string inputs = options.masks ? "masks" : "";
-    for (const std::string& image: images)
+    for (const std::string& image: images) {
         inputs += "/" + image + ":" + std::to_string(std::filesystem::file_size(capture.images() / image));
+        if (options.masks) inputs += ":" + std::to_string(std::filesystem::file_size(capture.masks() / (image + ".png")));
+    }
     if (project.document().get("build.inputs", "") != inputs) {
         (void)std::filesystem::remove_all(space.work);
         project.document().set("build.inputs", inputs);
         project.document().save();
     }
     (void)std::filesystem::create_directories(space.work);
+    if (!space.painted.empty()) {
+        xmesh::capture::paint_images(capture, space.painted, control.token());
+        if (control.cancelled()) return false;
+    }
 
     if (!xmesh::recon::run_steps(steps, inputs, control, log, runner)) return false;
 

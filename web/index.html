@@ -69,6 +69,20 @@
                                 <div class="row"><a class="btn" id="download" data-i18n="download" download>Download</a></div>
                             </div>
                         </section>
+                        <section class="card">
+                            <div class="card-head"><h2 data-i18n="clean">Clean up</h2></div>
+                            <div class="card-body stack">
+                                <div id="steps"></div>
+                                <div class="row">
+                                    <button type="button" class="btn primary" id="clean" data-i18n="clean.apply">Clean up</button>
+                                    <button type="button" class="btn ghost" id="revert" data-i18n="clean.revert" hidden>Back to the built model</button>
+                                </div>
+                                <div class="row" id="passes" hidden>
+                                    <label class="field"><span data-i18n="merge.other">Second pass</span><select class="select" id="other"></select></label>
+                                    <button type="button" class="btn" id="merge" data-i18n="merge.apply">Merge it</button>
+                                </div>
+                            </div>
+                        </section>
                     </div>
                 </div>
             </div>

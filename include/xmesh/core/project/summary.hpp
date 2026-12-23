@@ -39,6 +39,7 @@ struct Summary {
     std::string mode;
     std::size_t photos = 0;
     bool built = false;
+    bool edited = false; // cleaned or merged since it was built
     xmesh::scale::Estimate estimate;
     /* of the model, filled when asked and built */
     std::size_t vertices = 0;

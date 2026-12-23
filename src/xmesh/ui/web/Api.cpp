@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/project/summary.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
+#include "xmesh/core/project/edit.hpp"
 #include "xmesh/core/capture/zip.hpp"
 #include "xmesh/core/scale/scale.hpp"
 #include "x/app/paths/files.hpp"
@@ -178,6 +179,7 @@ _nodiscard x::net::Response xmesh::ui::Api::state_(void) const
     x::app::Value value = x::app::job_json(this->_job->status());
 
     value["project"] = this->_building;
+    value["kind"] = this->_kind;
     return x::net::Response::json(value);
 }
 
@@ -188,8 +190,55 @@ _nodiscard x::net::Response xmesh::ui::Api::build_(const x::net::Request& reques
     if (this->busy_("")) return failure(409, "another build is running");
     this->_job = xmesh::project::make_build_job(project.folder(), this->_context.settings);
     this->_building = project.name();
+    this->_kind = "build";
     this->_job->start();
     return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::clean_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+    const x::app::Value body = x::app::Value::parse(request.body, nullptr, false);
+
+    if (this->busy_("")) return failure(409, "another task is running");
+    if (body.is_discarded()) return failure(400, "a JSON object is needed");
+
+    const xmesh::project::CleanRequest asked = xmesh::project::clean_request(body);
+
+    if (asked.empty()) return failure(400, "no cleanup step asked");
+    if (!project.hasModel()) return failure(404, "not built yet");
+    this->_job = xmesh::project::make_clean_job(project.folder(), asked);
+    this->_building = project.name();
+    this->_kind = "clean";
+    this->_job->start();
+    return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::merge_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+    const std::string other = request.parameter("other").value_or("");
+
+    if (this->busy_("")) return failure(409, "another task is running");
+    if (!xmesh::project::valid_name(other)) return failure(400, "not a project name");
+
+    const xmesh::project::Project added = xmesh::project::open_project(this->_context.root(), other);
+
+    if (!project.hasModel() || !added.hasModel()) return failure(404, "both projects need a model");
+    this->_job = xmesh::project::make_merge_job(project.folder(), added.folder());
+    this->_building = project.name();
+    this->_kind = "merge";
+    this->_job->start();
+    return this->state_();
+}
+
+_nodiscard x::net::Response xmesh::ui::Api::revert_(const x::net::Request& request)
+{
+    const xmesh::project::Project project = this->project_(request);
+
+    if (this->busy_(project.name())) return failure(409, "this project is being worked on");
+    project.revert();
+    return this->show_(request);
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& request)
@@ -204,6 +253,9 @@ _nodiscard x::net::Response xmesh::ui::Api::route_(const x::net::Request& reques
     if (get && request.path == "/api/build") return this->state_();
     if (post && request.path == "/api/build") return this->build_(request);
     if (post && request.path == "/api/scale") return this->scale_(request);
+    if (post && request.path == "/api/clean") return this->clean_(request);
+    if (post && request.path == "/api/merge") return this->merge_(request);
+    if (post && request.path == "/api/revert") return this->revert_(request);
     if (post && request.path == "/api/cancel") {
         if (this->_job) this->_job->cancel();
         return this->state_();

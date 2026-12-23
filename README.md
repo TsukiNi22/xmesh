@@ -7,6 +7,8 @@ Turns photos or a phone walk-through into a 3D file at real scale.
 
 ## Features
 - **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
+- **Turntable:** masks of a turning object, merge of a second pass (object laid another way)
+- **Cleanup:** floor, loose pieces, holes, decimation, watertight solid to print
 - **Compute link:** send a scan to a stronger machine, fetch the model and its log back
 - **Scale:** printed marker, reference object (card, A4) or measured distance
 - **Rebuild:** COLMAP with OpenMVS, COLMAP dense or AliceVision, resumed after an interruption
@@ -20,8 +22,20 @@ xmesh new cube                          # a project
 xmesh import cube ~/photos/cube         # photos, a video or a folder
 xmesh build cube --quality normal
 xmesh scale cube --marker 40            # side of the printed markers, in mm
+xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
 xmesh view cube --web
+```
+
+A small object on a turntable, then a second pass laid on its side:
+
+```bash
+xmesh new cup --mode turntable
+xmesh import cup ~/photos/cup
+xmesh masks cup --background empty.jpg  # the scene without the object
+xmesh build cup
+xmesh merge cup cup-side                # another project, built the same way
+xmesh clean cup --reset                 # back to the model of the build
 ```
 
 Build on another machine:

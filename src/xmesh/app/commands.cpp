@@ -34,6 +34,7 @@ File Description:
 #include "xmesh/ui/web/web.hpp"
 #include "xmesh/app/parse.hpp"
 #include "xmesh/app/link.hpp"
+#include "xmesh/app/edit.hpp"
 #include <algorithm>
 #include <charconv>
 #include <iostream>
@@ -290,5 +291,8 @@ _nodiscard int xmesh::app::execute(const xmesh::app::Options& options, xmesh::pr
     if (command == "send") return xmesh::app::command_send(options, context);
     if (command == "jobs") return xmesh::app::command_jobs(options, context);
     if (command == "devices") return xmesh::app::command_devices(options, context);
+    if (command == "masks") return xmesh::app::command_masks(options, context);
+    if (command == "clean") return xmesh::app::command_clean(options, context);
+    if (command == "merge") return xmesh::app::command_merge(options, context);
     return open_interface(options, context);
 }

@@ -74,6 +74,7 @@ struct Workspace {
     std::filesystem::path images;
     std::filesystem::path masks;
     std::filesystem::path work; // everything the engines write
+    std::filesystem::path painted = {}; // photos with the background black for the dense steps, empty: none
 
     _nodiscard inline std::filesystem::path sparse(void) const {return this->work / "sparse";};
     _nodiscard inline std::filesystem::path dense(void) const  {return this->work / "dense";};

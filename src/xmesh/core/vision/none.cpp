@@ -51,3 +51,8 @@ void xmesh::vision::write_mask(const std::filesystem::path&, const std::filesyst
 {
     missing();
 }
+
+void xmesh::vision::paint_masked(const std::filesystem::path&, const std::filesystem::path&, const std::filesystem::path&) // xstyle: ignore CPP-SINGLE-STATEMENT (variant of this build)
+{
+    missing();
+}

@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v0.3.0 - 2026-12-23
+### Added
+- Turntable captures: the object turns in front of a still camera; masks of the photos from a picture of the empty scene, or without one (`xmesh masks`, needs OpenCV)
+- Second pass: `xmesh merge` aligns the model of another capture and adds what it saw, with points picked by hand when the automatic fit fails
+- Cleanup: crop, floor removal, loose pieces, holes, smoothing, fewer triangles, closed solid for printing (`xmesh clean`), undone with `--reset`
+- The same in the Qt window and the web viewer, turntable mode in the Android app
+
 ## v0.2.0 - 2026-12-23
 ### Added
 - Capture file `.xcap`: `xmesh import` reads it, `xmesh export` writes it

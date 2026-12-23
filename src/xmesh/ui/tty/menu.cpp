@@ -23,6 +23,7 @@ File Description:
 #include "xmesh/core/project/summary.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/capture/import.hpp"
+#include "xmesh/core/project/edit.hpp"
 #include "xmesh/ui/tty/tty.hpp"
 #include <iostream>
 #include <charconv>
@@ -67,6 +68,36 @@ static void export_model(const xmesh::project::Context& context, const xmesh::pr
         std::cout << "wrote " << written.string() << std::endl;
 }
 
+static void clean_model(const xmesh::project::Project& project)
+{
+    const std::optional<std::string> letters = ask("steps: f floor, p pieces, h holes, s smooth, o solid [ph], u undo");
+
+    if (!letters) return;
+    if (*letters == "u") {
+        project.revert();
+        return;
+    }
+
+    xmesh::project::CleanRequest request;
+
+    for (const char letter: letters->empty() ? std::string("ph") : *letters) {
+        switch (letter) {
+            case 'f': request.floor = true;  break;
+            case 'p': request.pieces = true; break;
+            case 'h': request.holes = true;  break;
+            case 's': request.smooth = true; break;
+            case 'o': request.solid = true;  break;
+            default: std::cout << "no such step: " << letter << std::endl; return;
+        }
+    }
+
+    const xmesh::project::CleanReport report = xmesh::project::clean(project, request);
+
+    for (const std::string& note: report.notes)
+        std::cout << note << std::endl;
+    std::cout << report.before << " -> " << report.after << " triangles" << std::endl;
+}
+
 // Returns when the project is left or deleted
 static void project_menu(const xmesh::project::Context& context, const std::string& name)
 {
@@ -74,7 +105,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
         const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
 
         std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
-            << "i import  c capture  b build  s show sizes  e export  d delete  q back" << std::endl;
+            << "i import  c capture  b build  l clean up  s show sizes  e export  d delete  q back" << std::endl;
 
         const std::optional<std::string> choice = ask(name);
 
@@ -83,6 +114,7 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
             if (*choice == "i") import_files(context, project);
             else if (*choice == "c") (void)xmesh::ui::run_capture(context, project, "", 1.0, 40);
             else if (*choice == "b") (void)xmesh::ui::run_build(context, project, context.settings);
+            else if (*choice == "l") clean_model(project);
             else if (*choice == "s") std::cout << xmesh::project::summary_text(xmesh::project::summarize(project, true));
             else if (*choice == "e") export_model(context, project);
             else if (*choice == "d" && ask("delete " + name + " and everything in it? [y/N]") == "y") {

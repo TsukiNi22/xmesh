@@ -71,3 +71,11 @@ TEST(Similarity, ComposeAppliesTheFirstOne) {
 
     near(compose(then, first).apply(point), then.apply(first.apply(point)));
 }
+
+TEST(Similarity, TheInverseUndoesIt) {
+    const xmesh::geometry::Similarity motion = {2.0, xmesh::geometry::rotation_between({1, 0, 0}, {0, 1, 0}), {3, -1, 0.5}};
+    const xmesh::geometry::Vec3 p = {1, 2, 3};
+
+    near(inverse(motion).apply(motion.apply(p)), p);
+    near(motion.apply(inverse(motion).apply(p)), p);
+}

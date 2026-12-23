@@ -49,11 +49,29 @@
         "export": { en: "Export", fr: "Exporter" },
         "format": { en: "Format", fr: "Format" },
         "download": { en: "Download", fr: "Télécharger" },
+        "clean": { en: "Clean up", fr: "Nettoyage" },
+        "clean.crop": { en: "Keep the box around the picked points", fr: "Garder la boîte autour des points choisis" },
+        "clean.floor": { en: "Remove the floor", fr: "Retirer le sol" },
+        "clean.pieces": { en: "Remove small loose pieces", fr: "Retirer les petits morceaux isolés" },
+        "clean.holes": { en: "Close the holes", fr: "Boucher les trous" },
+        "clean.smooth": { en: "Smooth", fr: "Lisser" },
+        "clean.solid": { en: "Solid for printing (no texture)", fr: "Solide imprimable (sans texture)" },
+        "clean.faces": { en: "Most triangles (0 = all)", fr: "Triangles au plus (0 = tous)" },
+        "clean.apply": { en: "Clean up", fr: "Nettoyer" },
+        "clean.revert": { en: "Back to the built model", fr: "Revenir au modèle reconstruit" },
+        "clean.need": { en: "Choose a step (the box needs 2 points).", fr: "Choisissez une étape (la boîte demande 2 points)." },
+        "clean.done": { en: "Model cleaned", fr: "Modèle nettoyé" },
+        "merge.other": { en: "Second pass", fr: "Deuxième passe" },
+        "merge.apply": { en: "Merge it", fr: "Fusionner" },
+        "merge.done": { en: "Passes merged", fr: "Passes fusionnées" },
+        "task.failed": { en: "Failed: {error}", fr: "Échec : {error}" },
+        "task.cancelled": { en: "Cancelled, the model is unchanged.", fr: "Annulé, le modèle est inchangé." },
+        "edited": { en: "edited", fr: "modifié" },
     });
 
     const UNITS = { mm: 0.001, cm: 0.01, m: 1 };
     const $ = id => document.getElementById(id);
-    const state = { projects: [], current: null, method: "distance", points: [], segments: [], build: null, polling: null };
+    const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null };
     let view = null;
 
     /* JSON of the server; an error answer is thrown with its text */
@@ -129,6 +147,7 @@
 
         if (!project.built) facts.push(x.i18n.t("model.none"));
         else {
+            if (project.edited) facts.push(x.i18n.t("edited"));
             facts.push(scaled ? `${x.i18n.t(`scaled.${project.scale.source}`)}` : x.i18n.t("unscaled"));
             if (scaled && project.scale.measures > 1) facts.push(x.i18n.t("gap", { mm: (project.scale.residual * 1000).toFixed(1) }));
             if (scaled && sizeText()) facts.push(sizeText());
@@ -149,6 +168,72 @@
         $("download").setAttribute("aria-disabled", String(!project.built));
         $("download").href = query("/api/export", { format: $("format").value, unit: $("exportUnit").value });
         drawScale();
+        drawClean();
+    }
+
+    function drawClean() {
+        const project = state.current;
+        const others = state.projects.filter(other => other.built && other.name !== project.name);
+        const chosen = $("other").value;
+
+        $("clean").disabled = !project.built || Boolean(running());
+        $("revert").hidden = !project.edited;
+        $("revert").disabled = Boolean(running());
+        $("passes").hidden = !project.built || others.length === 0;
+        $("other").replaceChildren(...others.map(other => x.h("option", { value: other.name, text: other.name })));
+        if (others.some(other => other.name === chosen)) $("other").value = chosen;
+        $("merge").disabled = Boolean(running());
+    }
+
+    /* The check boxes of the cleanup, rebuilt when the language changes */
+    function steps() {
+        const fields = ["crop", "floor", "pieces", "holes", "smooth", "solid"].map(key => ({ key, type: "check", label: x.i18n.t(`clean.${key}`), value: state.steps[key] }));
+
+        fields.push({ key: "faces", type: "number", min: 0, label: x.i18n.t("clean.faces"), value: state.steps.faces || 0 });
+        $("steps").replaceChildren(x.form(fields, (key, value) => {
+            state.steps[key] = value;
+        }));
+    }
+
+    /* The box of the picked points, in the coordinates of the shown model */
+    function box() {
+        const axes = [0, 1, 2];
+
+        return {
+            low: axes.map(axis => Math.min(...state.points.map(point => point[axis]))),
+            high: axes.map(axis => Math.max(...state.points.map(point => point[axis]))),
+        };
+    }
+
+    async function clean() {
+        const body = {};
+
+        for (const [key, value] of Object.entries(state.steps)) {
+            if (value && key !== "crop") body[key] = value;
+        }
+        if (state.steps.crop && state.points.length >= 2) body.crop = box();
+        if (Object.keys(body).length === 0 || (state.steps.crop && !body.crop)) {
+            x.toast(x.i18n.t("clean.need"), "warn");
+            return;
+        }
+        state.build = await post("/api/clean", body);
+        state.points = [];
+        state.segments = [];
+        await follow();
+    }
+
+    async function merge() {
+        state.build = await api(query("/api/merge", { other: $("other").value }), { method: "POST", body: "" });
+        await follow();
+    }
+
+    async function revert() {
+        state.current = await post("/api/revert");
+        state.points = [];
+        state.segments = [];
+        drawProject();
+        await loadModel(false);
+        drawProject();
     }
 
     function clearPoints() {
@@ -196,9 +281,11 @@
         state.build = await api("/api/build");
         if (running()) state.polling = setTimeout(() => follow().catch(failed), 1000);
         else if (before) {
-            if (state.build.state === "done") x.toast(x.i18n.t("build.done"), "ok");
-            else if (state.build.state === "failed") x.toast(x.i18n.t("build.failed", { error: state.build.error }), "danger", 10000);
-            else x.toast(x.i18n.t("build.cancelled"));
+            const built = state.build.kind === "build";
+
+            if (state.build.state === "done") x.toast(x.i18n.t(`${state.build.kind}.done`), "ok");
+            else if (state.build.state === "failed") x.toast(x.i18n.t(built ? "build.failed" : "task.failed", { error: state.build.error }), "danger", 10000);
+            else x.toast(x.i18n.t(built ? "build.cancelled" : "task.cancelled"));
             state.projects = await api("/api/projects");
             if (state.current && state.current.name === state.build.project) await open(state.current.name);
         }
@@ -270,9 +357,11 @@
         x.i18n.apply();
         switches();
         methods();
+        steps();
         x.i18n.onChange(() => {
             switches();
             methods();
+            steps();
             drawList();
             drawProject();
         });
@@ -284,6 +373,9 @@
         $("keep").addEventListener("click", addSegment);
         $("apply").addEventListener("click", () => applyScale().catch(failed));
         $("clear").addEventListener("click", clearPoints);
+        $("clean").addEventListener("click", () => clean().catch(failed));
+        $("merge").addEventListener("click", () => merge().catch(failed));
+        $("revert").addEventListener("click", () => revert().catch(failed));
         $("side").addEventListener("input", () => state.current && drawScale());
         for (const id of ["format", "exportUnit"]) $(id).addEventListener("change", () => state.current && drawProject());
         window.addEventListener("hashchange", () => open(decodeURIComponent(window.location.hash.slice(1))).catch(failed));

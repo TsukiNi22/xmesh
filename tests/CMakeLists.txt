@@ -36,10 +36,16 @@ set(SRC
     ## Core (sub-part: geometry)
     core/geometry/Vector.cpp
     core/geometry/align.cpp
+    core/geometry/PointTree.cpp
 
     ## Core (sub-part: mesh)
     core/mesh/Mesh.cpp
     core/mesh/pick.cpp
+    core/mesh/topology.cpp
+    core/mesh/cleanup.cpp
+    core/mesh/decimate.cpp
+    core/mesh/solid.cpp
+    core/mesh/merge.cpp
 
     ## Core (sub-part: export)
     core/export/formats.cpp
@@ -48,6 +54,7 @@ set(SRC
     core/capture/zip.cpp
     core/capture/Capture.cpp
     core/capture/import.cpp
+    core/capture/masks.cpp
 
     ## Core (sub-part: recon)
     core/recon/engines.cpp
@@ -60,6 +67,7 @@ set(SRC
     ## Core (sub-part: project)
     core/project/Project.cpp
     core/project/build.cpp
+    core/project/edit.cpp
 
     ## Core (sub-part: compute)
     core/compute/Tokens.cpp

@@ -52,6 +52,8 @@ struct Capture {
 
     _nodiscard std::filesystem::path images(void) const {return this->folder / "images";};
     _nodiscard std::filesystem::path masks(void) const  {return this->folder / "masks";};
+    // Photo of the scene without the object (turntable), empty: none
+    _nodiscard std::filesystem::path background(void) const;
 };
 
 //----------------------------------------------------------------//

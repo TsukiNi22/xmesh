@@ -136,6 +136,9 @@ void xmesh::capture::pack_capture(const xmesh::capture::Capture& capture, const 
     if (images.empty()) throw utils::exception::ErrorException(utils::exception::InternalCode::Empty, "no photo in " + capture.folder.string());
     for (const char* name: {"camera.json", "poses.json", "scale.json"})
         if (std::filesystem::exists(capture.folder / name)) files.push_back({name, capture.folder / name});
+    const std::filesystem::path background = capture.background();
+
+    if (!background.empty()) files.push_back({background.filename().string(), background});
     for (const std::string& image: images) {
         files.push_back({"images/" + image, capture.images() / image});
 
@@ -145,13 +148,25 @@ void xmesh::capture::pack_capture(const xmesh::capture::Capture& capture, const 
     xmesh::capture::write_zip(archive, files);
 }
 
+static bool is_background(const std::string& name)
+{
+    return name == "background.jpg" || name == "background.jpeg" || name == "background.png";
+}
+
+_nodiscard std::filesystem::path xmesh::capture::Capture::background(void) const
+{
+    for (const char* name: {"background.jpg", "background.jpeg", "background.png"})
+        if (std::filesystem::exists(this->folder / name)) return this->folder / name;
+    return {};
+}
+
 // Only what a capture is made of comes out of an archive
 static bool expected(const std::string& name)
 {
     const std::filesystem::path path(name);
     const std::string parent = path.parent_path().generic_string();
 
-    if (parent.empty()) return name == "manifest.toml" || name == "camera.json" || name == "poses.json" || name == "scale.json";
+    if (parent.empty()) return name == "manifest.toml" || name == "camera.json" || name == "poses.json" || name == "scale.json" || is_background(name);
     return (parent == "images" || parent == "masks") && xmesh::capture::is_photo(path);
 }
 
@@ -177,7 +192,8 @@ _nodiscard xmesh::capture::Capture xmesh::capture::unpack_capture(const std::fil
     } catch (...) {
         // The folder was empty or missing: all it holds is ours
         std::error_code ignored;
-        for (const char* name: {"images", "masks", "manifest.toml", "camera.json", "poses.json", "scale.json"})
+        for (const char* name: {"images", "masks", "manifest.toml", "camera.json", "poses.json", "scale.json",
+            "background.jpg", "background.jpeg", "background.png"})
             (void)std::filesystem::remove_all(folder / name, ignored);
         if (created) (void)std::filesystem::remove(folder, ignored);
         throw;
