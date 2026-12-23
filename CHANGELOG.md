@@ -17,4 +17,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [pre-release]
 
 ### In Progress
-- Idea document and roadmap (`docs/dev/`), no code yet
+- Idea document, architecture and roadmap (`docs/dev/`), no code yet

@@ -15,6 +15,7 @@ Planned:
 
 ## Documentation
 - [Idea](docs/dev/IDEA.md)
+- [Architecture](docs/dev/ARCHITECTURE.md)
 - [Roadmap](docs/dev/ROADMAP.md)
 
 ## License

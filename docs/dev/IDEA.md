@@ -101,21 +101,7 @@ Best result usable commercially, in a reasonable time. Heavy set on desktop, red
 | TTY | jobs and export | next | - | - | - |
 
 ## Architecture
-```text
-include/xmesh/ and src/xmesh/
-  core/        project, capture file, settings
-  capture/     camera/, import/, sensors/, guide/
-  recon/       engine interface, colmap/, openmvs/, alicevision/, splat/
-  scale/       marker/, reference/, measure/
-  mesh/        clean/, merge/, measure/, plan/, compare/
-  export/      glb/, obj/, ply/, stl/, splat/
-  compute/     jobs/, node/, transfer/
-  ui/{gui,tty}/
-web/           viewer (three.js, as xnote)
-android/       camera + ARCore
-tests/
-```
-Reused: libx (security, net, ui, web, apk, app), 3D viewer approach of xnote.
+See [ARCHITECTURE](ARCHITECTURE.md).
 
 ## Security and privacy
 - A scan of a home is private: everything stays on your machines, no telemetry, no upload service.
