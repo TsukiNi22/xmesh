@@ -11,17 +11,17 @@ permissions:
 
 jobs:
   decide:
-    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.7.0
 
   lint:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.7.0
 
   tests:
     needs: decide
     if: needs.decide.outputs.ignore == 'false'
-    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.7.0
     with:
       dependencies: >-
         libx libx-db libx-as libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel
@@ -32,7 +32,7 @@ jobs:
   packages:
     needs: [decide, tests]
     if: needs.decide.outputs.build == 'true'
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
     with:
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XMESH_STABLE_RELEASE
@@ -45,7 +45,7 @@ jobs:
       windows-bundle: xmesh.exe build/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md .libx/ci/scripts/install.ps1
     secrets: inherit
 
-  # The APK needs the AARS key of the libx Android shell (ARCore), see android/app.conf
+  # ARCore is given to the libx Android shell by the AARS key of android/app.conf
   android:
     needs: [decide, packages]
     if: needs.decide.outputs.build == 'true'
@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.6.0
+          ref: v0.7.0
           path: .libx
 
       - name: Test the Java of the application
@@ -95,13 +95,13 @@ jobs:
   release:
     needs: [packages, android]
     if: github.ref_type == 'tag'
-    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.7.0
     secrets:
       XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
 
   docs:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.6.0
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.7.0
     with:
       exclude: dev
