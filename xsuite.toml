@@ -1,0 +1,15 @@
+# What the xsuite hub knows of this application
+name = "xmesh"
+summary = "Photos or a phone walk-through turned into a 3D file at real scale, on your own machines"
+repo = "https://github.com/TsukiNi22/xmesh"
+docs = "https://tsukini22.github.io/xmesh/docs/"
+changelog = "CHANGELOG.md"
+
+[packages]
+linux = { universe = "xmesh" }
+windows = { asset = "xmesh-windows-x64.zip" }
+android = { asset = "xmesh.apk" }
+
+[status]
+version = "xmesh --version"
+process = "xmesh"

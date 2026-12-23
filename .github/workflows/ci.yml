@@ -1,0 +1,107 @@
+name: CI/CD
+
+# Built on the reusable workflows of libx
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  decide:
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.6.0
+
+  lint:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.6.0
+
+  tests:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false'
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.6.0
+    with:
+      dependencies: >-
+        libx libx-db libx-as libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel
+        opencv-devel gtest-devel openssl
+      mingw-dependencies: >-
+        mingw64-libx mingw64-libx-db json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
+
+  packages:
+    needs: [decide, tests]
+    if: needs.decide.outputs.build == 'true'
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.6.0
+    with:
+      stable: ${{ needs.decide.outputs.stable }}
+      stable-option: XMESH_STABLE_RELEASE
+      dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel opencv-devel
+      packages: xmesh
+      mingw-packages: mingw64-xmesh
+      mingw-dependencies: >-
+        mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
+      # The zip the hub installs on Windows (xsuite.toml), with the installer of libx
+      windows-bundle: xmesh.exe build/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md .libx/ci/scripts/install.ps1
+    secrets: inherit
+
+  # The APK needs the AARS key of the libx Android shell (ARCore), see android/app.conf
+  android:
+    needs: [decide, packages]
+    if: needs.decide.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.XMESH_ANDROID_KEYSTORE }} # base64 of the keystore (PKCS12), alias xmesh
+      X_KEYSTORE_PASS: ${{ secrets.XMESH_ANDROID_KEYSTORE_PASS }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the version of the APK counts the commits
+
+      - name: Checkout the Android shell of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.6.0
+          path: .libx
+
+      - name: Test the Java of the application
+        run: bash android/check.sh
+
+      # An APK signed with a throwaway key could not update the installed one: none is built without the key
+      - name: Build the APK
+        id: build
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning title=Android::secret XMESH_ANDROID_KEYSTORE missing: no APK"
+            exit 0
+          fi
+          trap 'rm -f android/release.jks' EXIT
+          (umask 077 && base64 -d <<< "$KEYSTORE" > android/release.jks)
+          bash android/fetch_arcore.sh
+          bash .libx/android/shell/build_apk.sh android/app.conf
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APK
+        if: steps.build.outputs.built == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-android
+          path: android/build/xmesh.apk
+          retention-days: 1
+
+  release:
+    needs: [packages, android]
+    if: github.ref_type == 'tag'
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.6.0
+    secrets:
+      XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
+
+  docs:
+    needs: decide
+    if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.6.0
+    with:
+      exclude: dev

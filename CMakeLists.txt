@@ -275,7 +275,30 @@ x_build_types(${TARGET})
 # =========================
 include(GNUInstallDirs)
 install(TARGETS ${TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET})
+install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${TARGET})
+
+if(NOT WIN32 AND XMESH_WITH_GUI)
+    install(FILES cmake/linux/xmesh.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES cmake/linux/xmesh.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+endif()
+
+# Completions of the shells, printed by the program itself (not cross compiling: it can't run here)
+if(NOT CMAKE_CROSSCOMPILING)
+    set(COMPLETIONS ${CMAKE_BINARY_DIR}/completions)
+    set(COMPLETION_FILES ${COMPLETIONS}/xmesh.bash ${COMPLETIONS}/xmesh.zsh ${COMPLETIONS}/xmesh.fish)
+    file(MAKE_DIRECTORY ${COMPLETIONS})
+    add_custom_command(
+        OUTPUT ${COMPLETION_FILES}
+        COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${TARGET}> -DOUTPUT=${COMPLETIONS} -P ${CMAKE_SOURCE_DIR}/cmake/scripts/completions.cmake
+        DEPENDS ${TARGET} ${CMAKE_SOURCE_DIR}/cmake/scripts/completions.cmake
+        COMMENT "Shell completions of ${TARGET}"
+        VERBATIM
+    )
+    add_custom_target(completions ALL DEPENDS ${COMPLETION_FILES})
+    install(FILES ${COMPLETIONS}/xmesh.bash DESTINATION ${CMAKE_INSTALL_DATADIR}/bash-completion/completions RENAME ${TARGET})
+    install(FILES ${COMPLETIONS}/xmesh.zsh DESTINATION ${CMAKE_INSTALL_DATADIR}/zsh/site-functions RENAME _${TARGET})
+    install(FILES ${COMPLETIONS}/xmesh.fish DESTINATION ${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d)
+endif()
 
 # =========================
 # Utils
@@ -289,6 +312,12 @@ add_custom_target(get_unregistered_files
 # =========================
 # Package Building
 # =========================
+add_custom_target(package_release
+    COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target package
+    VERBATIM
+)
+
 include(${libx_CMAKE_DIR}/XPackaging.cmake)
 x_packaging_begin(
     FILE ${TARGET}
@@ -296,8 +325,17 @@ x_packaging_begin(
     STABLE ${XMESH_STABLE_RELEASE}
     RELEASE "${PACKAGE_RELEASE}"
 )
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON) # Qt, OpenCV and OpenSSL as named by the distribution that builds
+# DEB and Arch packages list no shared library by themselves, the MinGW ones none at all
+set(XMESH_RPM "")
+set(XMESH_ARCH qt6-base opencv openssl)
+if(WIN32)
+    set(XMESH_RPM mingw64-openssl mingw64-qt6-qtbase)
+    set(XMESH_ARCH "")
+else()
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON) # Qt, OpenCV and OpenSSL as named by the distribution that builds
+endif()
 x_package(NAME ${TARGET} SUMMARY "Photos or a phone walk-through to a 3D file at real scale"
-    ARCH qt6-base opencv openssl
+    RPM ${XMESH_RPM}
+    ARCH ${XMESH_ARCH}
 )
 x_packaging_end()

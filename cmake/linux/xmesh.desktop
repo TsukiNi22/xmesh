@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=xmesh
+Comment=Photos or a phone walk-through to a 3D file at real scale
+Exec=xmesh
+Icon=xmesh
+Terminal=false
+Categories=Graphics;3DGraphics;
+Keywords=3D;scan;photogrammetry;mesh;floor plan;

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A cube made of a mesh, green on near black -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <rect width="108" height="108" rx="16" fill="#111413"/>
+  <path fill="none" stroke="#3ddc97" stroke-width="4" stroke-linejoin="round" d="M54,22L81,38V70L54,86L27,70V38ZM27,38L54,54L81,38M54,54V86M54,22V54L27,70M54,54L81,70"/>
+</svg>
