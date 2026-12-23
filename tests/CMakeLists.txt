@@ -77,6 +77,9 @@ set(SRC
 
     ## Core (sub-part: compute)
     core/compute/Tokens.cpp
+    core/compute/Worker.cpp
+    core/compute/Sha256.cpp
+    core/compute/file_piece.cpp
     core/compute/UploadStore.cpp
     core/compute/JobQueue.cpp
     core/compute/Session.cpp

@@ -39,8 +39,10 @@ namespace xmesh::compute { // namespace start
  * POST /api/upload/<id>?offset=N (the piece)    -> {"offset"}
  * POST /api/finish/<id>                         -> {"job"}
  * GET  /api/jobs, POST /api/cancel/<id>         -> {"jobs"}
- * GET  /api/result/<id>                         -> the GLB
- * No cookie is read: another site of a browser cannot act with them
+ * GET  /api/result/<id>?offset=N                -> a piece of the GLB, its whole size in X-File-Size
+ * GET  /api/log/<id>?offset=N                   -> the same for the build log
+ * No cookie is read: another site of a browser cannot act with them. Answered on the thread that receives:
+ * one request reads or writes CHUNK or MAX_BODY bytes at most
 */
 class HttpApi {
     private:

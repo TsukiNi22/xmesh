@@ -61,7 +61,8 @@ struct Channel {
 
 /*
  * Client messages: hello, auth, then upload, submit, jobs, cancel, remove, download. A binary message
- * is the next piece of the upload. Without transport, not thread safe: one thread calls it
+ * is the next piece of the upload. An upload not submitted is removed when the session ends or fails.
+ * Without transport, not thread safe: one thread calls it, the calls may read and write files
 */
 class Session {
     private:
@@ -72,8 +73,10 @@ class Session {
         std::optional<x::security::AuthDecision> _pending; // waits for the local approval
         x::security::Device _device;
         std::string _upload; // id, empty: none
+        std::uint64_t _claim = 0; // of this session on it
         std::uint64_t _offset = 0; // of its next piece
         bool _ready = false; // authenticated
+        bool _closed = false; // no message is read anymore
 
         // ---------- Pre-Function -------- //
         void fail_(const std::string& reason); // error message then close
@@ -82,6 +85,7 @@ class Session {
         void welcome_(const x::security::AuthDecision& decision);
         void command_(const std::string& type, const x::app::Value& message);
         void download_(const std::string& id, const std::uint64_t offset, const bool log);
+        void abandon_(void); // the unfinished upload removed
         _nodiscard bool revoked_(void); // true: closed, the device is not there anymore
 
         // ------------ Function ---------- //
@@ -93,6 +97,7 @@ class Session {
         void onBinary(std::string_view data);
         void decide(const bool accepted); // answer of the local approval
         void push(const xmesh::compute::QueuedJob& job); // sent when it is a job of this device
+        void closed(void); // the connection is gone
 
         // ------------ Function ---------- //
         /* getter */

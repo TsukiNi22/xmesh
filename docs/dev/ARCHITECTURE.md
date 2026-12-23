@@ -11,7 +11,7 @@ xmesh/
 │   │   ├── recon/            engine interface: colmap, openmvs, alicevision, splat
 │   │   ├── mesh/             cleanup, merge, measure, floor plan, comparison
 │   │   ├── export/           GLB, OBJ, PLY, STL, splat
-│   │   └── compute/          job queue, resume, remote node, transfer
+│   │   └── compute/          job queue, resume, remote node, transfer, worker thread
 │   ├── platform/             linux/, windows/: camera, engine processes
 │   └── ui/
 │       ├── tty/              jobs and exports

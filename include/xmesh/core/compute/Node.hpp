@@ -28,6 +28,7 @@ File Description:
     #include "JobQueue.hpp"                          // xmesh::compute::JobQueue, Builder, QueueListener
     #include "Session.hpp"                           // xmesh::compute::Session
     #include "HttpApi.hpp"                           // xmesh::compute::HttpApi
+    #include "Worker.hpp"                            // xmesh::compute::Worker
     #include "Tokens.hpp"                            // xmesh::compute::Tokens
     #include <x/security/pairing/DeviceRegistry.hpp> // x::security::DeviceRegistry, Device
     #include <x/security/pairing/PairingCode.hpp>    // x::security::PairingCode
@@ -56,12 +57,16 @@ struct NodeOptions {
 
 //----------------------------------------------------------------//
 /* TYPEDEF */
-// Asked on the thread of the node, which it must not block: `answer` may be called later from any thread
+// Asked on the worker thread of the node, which it must not block: `answer` may be called later from any thread
 using Approve = std::function<void(const x::security::Device& device, std::function<void(const bool)> answer)>;
 
 //----------------------------------------------------------------//
 /* CLASS */
 
+/*
+ * The loop receives and sends, the worker runs the sessions: what a message costs (disk, digest, key
+ * derivation) never stops the other connections
+*/
 class Node {
     private:
         struct Peer; // one websocket and its session
@@ -81,10 +86,15 @@ class Node {
         std::set<std::shared_ptr<Peer>> _peers; // on the loop only
         xmesh::compute::QueueListener _report;
         std::filesystem::file_time_type _registryTime;
+        xmesh::compute::Worker _worker; // last: what is left is run while the rest still exists
 
         // ---------- Pre-Function -------- //
         _nodiscard xmesh::compute::Services services_(void);
         void accept_(std::shared_ptr<x::net::WebSocket> socket, const std::string& address);
+        // A call of a session, on the worker. From any thread
+        void post_(std::shared_ptr<Peer> peer, std::function<void(xmesh::compute::Session&)> call);
+        // A message of a client, on the loop: queued, the connection closed when too much waits
+        void deliver_(const std::shared_ptr<Peer>& peer, std::string data, const bool binary);
         void reload_(void); // devices changed by another process (revoke, trust)
 
     public:

@@ -28,6 +28,7 @@ add_compile_definitions(XMESH_VERSION="${PROJECT_VERSION}")
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED) # Check utils dependencies existance
 find_package(Threads REQUIRED)
+find_package(OpenSSL REQUIRED) # Digest of a capture while it arrives
 find_package(libx 0.6 CONFIG REQUIRED COMPONENTS app design security net web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
 
 set(XMESH_WITH_GUI OFF)
@@ -154,6 +155,9 @@ set(SRC_SHARED
 
     ## Core (sub-part: compute, the link between a phone, a machine and the one that computes)
     src/xmesh/core/compute/Tokens.cpp
+    src/xmesh/core/compute/Worker.cpp
+    src/xmesh/core/compute/Sha256.cpp
+    src/xmesh/core/compute/file_piece.cpp
     src/xmesh/core/compute/UploadStore.cpp
     src/xmesh/core/compute/JobQueue.cpp
     src/xmesh/core/compute/runner.cpp
@@ -245,6 +249,7 @@ target_link_libraries(${TARGET}_lib PUBLIC
     x::web
     Threads::Threads
 )
+target_link_libraries(${TARGET}_lib PRIVATE OpenSSL::Crypto)
 if(XMESH_WITH_OPENCV)
     target_include_directories(${TARGET}_lib SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
     target_link_libraries(${TARGET}_lib PRIVATE ${OpenCV_LIBS})

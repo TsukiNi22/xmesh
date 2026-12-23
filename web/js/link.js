@@ -36,6 +36,7 @@ window.xmesh = window.xmesh || {};
         "connecting": { en: "Connecting…", fr: "Connexion…" },
         "lost": { en: "The connection was closed.", fr: "La connexion a été fermée." },
         "expired": { en: "Type the pairing code again.", fr: "Saisissez à nouveau le code d'appairage." },
+        "download.cut": { en: "The file did not arrive whole.", fr: "Le fichier n'est pas arrivé en entier." },
     });
 
     const $ = id => document.getElementById(id);
@@ -133,6 +134,24 @@ window.xmesh = window.xmesh || {};
 
     const json = async (path, options) => (await api(path, options)).json();
 
+    /* A file of the node comes in pieces: asked until its announced size is there */
+    async function fetchFile(path) {
+        const pieces = [];
+        let offset = 0;
+        let size = 0;
+
+        do {
+            const response = await api(`${path}?offset=${offset}`);
+            const piece = await response.arrayBuffer();
+
+            if (!pieces.length) size = Number(response.headers.get("X-File-Size"));
+            if (!piece.byteLength && offset < size) throw new Error(x.i18n.t("download.cut"));
+            pieces.push(piece);
+            offset += piece.byteLength;
+        } while (offset < size);
+        return new Blob(pieces);
+    }
+
     async function send(file) {
         const started = await json("/api/upload", { method: "POST", body: JSON.stringify({ name: file.name, size: file.size }) });
         let offset = started.offset;
@@ -172,7 +191,7 @@ window.xmesh = window.xmesh || {};
             return;
         }
 
-        const model = await xmesh.parseGlb(await (await api(`/api/result/${job.id}`)).arrayBuffer());
+        const model = await xmesh.parseGlb(await (await fetchFile(`/api/result/${job.id}`)).arrayBuffer());
 
         $("model").hidden = false;
         view.load(model);
@@ -186,7 +205,7 @@ window.xmesh = window.xmesh || {};
             return;
         }
 
-        const url = URL.createObjectURL(await (await api(path)).blob());
+        const url = URL.createObjectURL(await fetchFile(path));
 
         x.h("a", { href: url, download: name }).click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);

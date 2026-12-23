@@ -12,7 +12,9 @@ What no unit test covers. None was done yet.
 
 ## Compute link
 - `xmesh serve` on one machine, `xmesh send` from another: pairing, upload, progress, model and log
-- Cut the network during the upload, send again: it resumes
+- Cut the network during `xmesh send`: the node drops the partial file in `uploads/`, sending again starts over
+- Stop `xmesh send` with Ctrl+C during the upload: no `.part` file stays on the node
+- Upload a capture of several GB while a second client lists the jobs: answers stay immediate
 - Stop `serve` during a job, start it again: the job goes on
 - `serve --confirm`: a new device is asked; `devices revoke <id>` closes its access
 - Web page of the node in a browser: pair, send a `.xcap`, show and download the model
@@ -28,7 +30,8 @@ What no unit test covers. None was done yet.
 - Scan an object, then a room: coverage and blur guide, indicator visible while capturing
 - Leave with the back gesture: keep, delete or continue
 - Deny the camera permission
-- Pair by QR code, send the capture, cut the Wi-Fi during the upload, send again
+- Pair by QR code, send the capture, cut the Wi-Fi mid upload, send again: it resumes
+- Phone: download a model larger than 100 MiB
 - Save a model to the downloads of the phone
 
 ## Splats

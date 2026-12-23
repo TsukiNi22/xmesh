@@ -29,8 +29,6 @@ File Description:
 #include <utility>
 #include <array>
 
-static constexpr std::array<std::string_view, 5> STATES = {"waiting", "running", "done", "failed", "cancelled"};
-
 [[noreturn]] static void refuse(const std::string& reason)
 {
     throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, reason);
@@ -39,21 +37,16 @@ static constexpr std::array<std::string_view, 5> STATES = {"waiting", "running",
 static xmesh::compute::QueuedJob job_of(const x::app::Value& value)
 {
     xmesh::compute::QueuedJob job;
-    const auto state = std::find(STATES.begin(), STATES.end(), value.value("state", ""));
+    const auto state = std::find(xmesh::compute::STATE_NAMES.begin(), xmesh::compute::STATE_NAMES.end(), value.value("state", ""));
 
     job.id = value.value("id", "");
     job.owner = value.value("owner", "");
     job.name = value.value("name", "");
-    if (state != STATES.end()) job.state = static_cast<xmesh::compute::QueueState>(state - STATES.begin());
+    if (state != xmesh::compute::STATE_NAMES.end()) job.state = static_cast<xmesh::compute::QueueState>(state - xmesh::compute::STATE_NAMES.begin());
     job.project = value.value("project", "");
     job.error = value.value("error", "");
     job.created = value.value("created", "");
     return job;
-}
-
-_nodiscard std::string_view xmesh::compute::state_name(const xmesh::compute::QueueState state) // xstyle: ignore CPP-SINGLE-STATEMENT (STATES is of this file)
-{
-    return STATES[static_cast<std::size_t>(state)];
 }
 
 _nodiscard x::app::Value xmesh::compute::job_json(const xmesh::compute::QueuedJob& job)
@@ -253,8 +246,8 @@ _nodiscard xmesh::compute::QueuedJob xmesh::compute::JobQueue::submit(std::strin
 _nodiscard xmesh::compute::QueuedJob xmesh::compute::submit_upload(xmesh::compute::UploadStore& uploads,
     xmesh::compute::JobQueue& queue, std::string_view id, std::string_view owner)
 {
-    // `id` is checked by finish() before anything is written there
-    const std::filesystem::path staged = queue.captureFile("staged-" + std::string(owner));
+    // `id` is checked by finish() before anything is written there. One name per upload: two may finish at once
+    const std::filesystem::path staged = queue.captureFile("staged-" + std::string(id));
     const xmesh::compute::Upload upload = uploads.finish(id, owner, staged);
 
     return queue.submit(owner, upload.name, staged);

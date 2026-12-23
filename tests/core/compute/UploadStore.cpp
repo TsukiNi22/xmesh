@@ -26,8 +26,10 @@ File Description:
 #include "tools/TempDir.hpp"
 #include "tools/errors.hpp"
 #include <gtest/gtest.h>
+#include <filesystem>
 #include <chrono>
 #include <string>
+#include <cctype>
 
 /* ------------------------------ Fixture ----------------------------- */
 class UploadStoreTest: public ::testing::Test {
@@ -36,6 +38,8 @@ class UploadStoreTest: public ::testing::Test {
         xmesh::compute::UploadStore _store{_folder / "uploads"};
 
         static std::string digest_(const std::string& data) {return x::security::to_hex(x::security::sha256(data));};
+
+        std::filesystem::path part_(const std::string& id) const {return this->_folder / ("uploads/" + id + ".part");};
 };
 
 /* ---------------------------- UploadStore --------------------------- */
@@ -59,6 +63,52 @@ TEST_F(UploadStoreTest, ResumedWhereItStopped) {
 
     EXPECT_EQ(again.id, upload.id);
     EXPECT_EQ(again.received, 3U);
+    EXPECT_GT(again.claim, upload.claim);
+}
+
+TEST_F(UploadStoreTest, DigestFedByEachPiece) {
+    std::string expected = digest_("abcdef");
+
+    for (char& c: expected)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", 6, expected);
+
+    EXPECT_EQ(upload.sha256, digest_("abcdef"));
+    for (std::uint64_t i = 0; i < 6; ++i)
+        (void)this->_store.write(upload.id, "phone", i, std::string(1, "abcdef"[i]));
+    EXPECT_EQ(this->_store.finish(upload.id, "phone", this->_folder / "cup.xcap").size, 6U);
+}
+
+TEST_F(UploadStoreTest, AbandonedByItsLastClaimOnly) {
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", 6, digest_("abcdef"));
+    const xmesh::compute::Upload again = this->_store.begin("phone", "cup", 6, digest_("abcdef"));
+
+    this->_store.abandon(upload.id, upload.claim);
+    EXPECT_NE(this->_store.find(upload.id, "phone"), std::nullopt);
+    this->_store.abandon(upload.id, again.claim);
+    EXPECT_EQ(this->_store.find(upload.id, "phone"), std::nullopt);
+    EXPECT_FALSE(std::filesystem::exists(this->part_(upload.id)));
+}
+
+TEST_F(UploadStoreTest, MoreBytesThanAnnouncedRemovesTheUpload) {
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", 4);
+
+    EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write(upload.id, "phone", 0, "abcde");}),
+        utils::exception::InternalCode::InvalidArgument);
+    EXPECT_EQ(this->_store.find(upload.id, "phone"), std::nullopt);
+    EXPECT_FALSE(std::filesystem::exists(this->part_(upload.id)));
+}
+
+TEST_F(UploadStoreTest, FailedWriteRemovesTheUpload) {
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", 4);
+
+    // A folder where the part is: it cannot be opened
+    std::filesystem::remove(this->part_(upload.id));
+    std::filesystem::create_directory(this->part_(upload.id));
+    EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write(upload.id, "phone", 0, "ab");}),
+        utils::exception::InternalCode::Write);
+    EXPECT_EQ(this->_store.find(upload.id, "phone"), std::nullopt);
 }
 
 TEST_F(UploadStoreTest, Refusals) {
@@ -69,7 +119,6 @@ TEST_F(UploadStoreTest, Refusals) {
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.begin("phone", "cup", xmesh::compute::MAX_CAPTURE + 1);}), refused);
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.begin("phone", "cup", 4, "zz");}), refused);
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write(upload.id, "phone", 1, "a");}), refused);
-    EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write(upload.id, "phone", 0, "abcde");}), refused);
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write(upload.id, "tablet", 0, "a");}), refused);
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.write("../../x", "phone", 0, "a");}), refused);
     EXPECT_EQ(tests::tools::code_of([&] {(void)this->_store.finish(upload.id, "phone", this->_folder / "cup.xcap");}), refused);
@@ -93,16 +142,25 @@ TEST_F(UploadStoreTest, UnfinishedOnesAreLimited) {
     EXPECT_EQ(this->_store.begin("tablet", "cup", 4).received, 0U);
 }
 
-TEST_F(UploadStoreTest, RemovedAndPruned) {
-    const xmesh::compute::Upload first = this->_store.begin("phone", "a", 4);
-    const xmesh::compute::Upload second = this->_store.begin("phone", "b", 4);
+TEST_F(UploadStoreTest, PrunedWhenIdle) {
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "a", 4);
 
-    this->_store.remove(first.id, "phone");
-    EXPECT_EQ(this->_store.find(first.id, "phone"), std::nullopt);
     this->_store.prune(std::chrono::hours(1));
-    EXPECT_NE(this->_store.find(second.id, "phone"), std::nullopt);
-    this->_store.prune(std::chrono::hours(0));
-    EXPECT_EQ(this->_store.find(second.id, "phone"), std::nullopt);
+    EXPECT_NE(this->_store.find(upload.id, "phone"), std::nullopt);
+    this->_store.prune(std::chrono::seconds(0));
+    EXPECT_EQ(this->_store.find(upload.id, "phone"), std::nullopt);
+    EXPECT_FALSE(std::filesystem::exists(this->part_(upload.id)));
+}
+
+TEST_F(UploadStoreTest, ClearRemovesEveryPart) {
+    const xmesh::compute::Upload upload = this->_store.begin("phone", "a", 4);
+
+    // Left by a node that stopped before
+    tests::tools::put(this->part_("0123"), "old");
+    this->_store.clear();
+    EXPECT_EQ(this->_store.find(upload.id, "phone"), std::nullopt);
+    EXPECT_FALSE(std::filesystem::exists(this->part_(upload.id)));
+    EXPECT_FALSE(std::filesystem::exists(this->part_("0123")));
 }
 
 /* ---------------------------- safe_label ---------------------------- */

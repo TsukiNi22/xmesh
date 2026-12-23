@@ -20,9 +20,9 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xmesh/core/compute/file_piece.hpp"
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/HttpApi.hpp"
-#include "x/app/paths/files.hpp"
 #include <charconv>
 #include <utility>
 
@@ -37,6 +37,27 @@ static std::string tail(const std::string& path, std::string_view prefix)
 static x::net::Response failure(const std::string& reason, const int status)
 {
     return x::net::Response::json({{"error", reason}}, status);
+}
+
+static std::optional<std::uint64_t> number(const std::string& text)
+{
+    std::uint64_t value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+
+    if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
+    return value;
+}
+
+// From the offset of the request, the start without one
+static x::net::Response piece(const std::filesystem::path& file, const std::string& type, const x::net::Request& request)
+{
+    const std::optional<std::uint64_t> offset = number(request.parameter("offset").value_or("0"));
+
+    if (!offset) return failure("offset expected", 400);
+
+    xmesh::compute::FilePiece read = xmesh::compute::read_piece(file, *offset);
+
+    return x::net::Response{200, type, std::move(read.data), {{"Cache-Control", "no-store"}, {"X-File-Size", std::to_string(read.size)}}};
 }
 
 _nodiscard std::optional<std::string> xmesh::compute::HttpApi::device_(const x::net::Request& request) const
@@ -81,12 +102,10 @@ _nodiscard x::net::Response xmesh::compute::HttpApi::route_(const x::net::Reques
         return x::net::Response::json({{"id", upload.id}, {"offset", upload.received}, {"chunk", xmesh::compute::CHUNK}});
     }
     if (const std::string id = tail(request.path, "/api/upload/"); post && !id.empty()) {
-        const std::string text = request.parameter("offset").value_or("");
-        std::uint64_t offset = 0;
-        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), offset);
+        const std::optional<std::uint64_t> offset = number(request.parameter("offset").value_or(""));
 
-        if (error != std::errc{} || end != text.data() + text.size()) return failure("offset expected", 400);
-        return x::net::Response::json({{"offset", this->_services.uploads.write(id, device, offset, request.body)}});
+        if (!offset) return failure("offset expected", 400);
+        return x::net::Response::json({{"offset", this->_services.uploads.write(id, device, *offset, request.body)}});
     }
     if (const std::string id = tail(request.path, "/api/finish/"); post && !id.empty()) {
         const xmesh::compute::QueuedJob job = xmesh::compute::submit_upload(this->_services.uploads, this->_services.queue, id, device);
@@ -96,16 +115,9 @@ _nodiscard x::net::Response xmesh::compute::HttpApi::route_(const x::net::Reques
     if (const std::string id = tail(request.path, "/api/cancel/"); post && !id.empty())
         this->_services.queue.cancel(id, device);
     else if (const std::string result = tail(request.path, "/api/result/"); !post && !result.empty()) {
-        const std::optional<std::string> model = x::app::read_file(this->_services.queue.result(result, device),
-            xmesh::compute::MAX_CAPTURE);
-
-        if (!model) return failure("model not readable", 400);
-        return x::net::Response{200, "model/gltf-binary", *model, {{"Cache-Control", "no-store"}}};
+        return piece(this->_services.queue.result(result, device), "model/gltf-binary", request);
     } else if (const std::string logged = tail(request.path, "/api/log/"); !post && !logged.empty()) {
-        const std::optional<std::string> text = x::app::read_file(this->_services.queue.buildLog(logged, device), xmesh::compute::MAX_CAPTURE);
-
-        if (!text) return failure("log not readable", 400);
-        return x::net::Response{200, "text/plain; charset=utf-8", *text, {{"Cache-Control", "no-store"}}};
+        return piece(this->_services.queue.buildLog(logged, device), "text/plain; charset=utf-8", request);
     } else if (post || request.path != "/api/jobs") {
         return failure("unknown route", 404);
     }

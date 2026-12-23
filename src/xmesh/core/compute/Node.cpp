@@ -14,7 +14,7 @@ File Name:
 ##  @file Node.cpp
 
 File Description:
-##  The loop owns the connections, the queue its own thread
+##  The loop owns the connections, the worker the sessions, the queue its own thread
 \**************************************************************/
 
 #define _Attribute
@@ -30,11 +30,14 @@ File Description:
 #include <utility>
 
 static constexpr std::chrono::seconds REQUEST_TIMEOUT{60}; // a piece over a slow network
-static constexpr std::chrono::hours UPLOAD_AGE{7 * 24};
+static constexpr std::chrono::hours UPLOAD_IDLE{1}; // of an upload over HTTP, where no disconnect is seen
+static constexpr std::size_t BACKLOG = 2 * xmesh::compute::MAX_BODY; // waiting for the worker, per connection
+static constexpr std::size_t MESSAGE_COST = 1024; // counted for each message: the empty ones are not free
 
 struct xmesh::compute::Node::Peer {
     std::weak_ptr<x::net::WebSocket> socket;
-    std::unique_ptr<xmesh::compute::Session> session;
+    std::unique_ptr<xmesh::compute::Session> session; // called on the worker only
+    xmesh::compute::Backlog backlog{BACKLOG};
 };
 
 static std::filesystem::path prepared(const std::filesystem::path& folder)
@@ -70,7 +73,6 @@ void xmesh::compute::Node::start(x::net::Handler pages)
     certificate.addresses = this->addresses();
     this->_certificate.load(certificate);
     this->_registry.load();
-    this->_uploads.prune(UPLOAD_AGE);
 
     policy.approval = this->_options.confirm ? x::security::Approval::Untrusted : x::security::Approval::Never;
     this->_auth = std::make_unique<x::security::HostAuth>(xmesh::compute::APP, this->_code, this->_registry,
@@ -98,7 +100,7 @@ void xmesh::compute::Node::start(x::net::Handler pages)
         if (this->_report) this->_report(job);
         this->_loop.post([this, job]() {
             for (const std::shared_ptr<Peer>& peer: this->_peers)
-                peer->session->push(job);
+                this->post_(peer, [job](xmesh::compute::Session& session) {session.push(job);});
         });
     });
 
@@ -108,10 +110,13 @@ void xmesh::compute::Node::start(x::net::Handler pages)
     server.limits.body = xmesh::compute::MAX_BODY;
     server.frames.message = xmesh::compute::MAX_BODY;
     this->_server->listen(server, std::make_shared<x::security::Context>(x::security::Context::server(this->_certificate.identity())));
+    // After the listen: a second node on the same folder stops there and removes nothing
+    this->_uploads.clear();
 
     (void)this->_loop.every(std::chrono::seconds(1), [this]() {
         (void)this->_code.refresh();
         this->reload_();
+        this->_worker.post([this]() {this->_uploads.prune(UPLOAD_IDLE);});
     });
     this->_loop.start();
     this->_queue.start();
@@ -121,13 +126,19 @@ void xmesh::compute::Node::stop(void)
 {
     if (!this->_server) return;
     this->_loop.invoke([this]() {
+        std::set<std::shared_ptr<Peer>> peers;
+
         this->_server->stop();
-        for (const std::shared_ptr<Peer>& peer: std::set<std::shared_ptr<Peer>>(this->_peers))
+        peers.swap(this->_peers);
+        for (const std::shared_ptr<Peer>& peer: peers) {
             if (const std::shared_ptr<x::net::WebSocket> socket = peer->socket.lock()) socket->close();
-        this->_peers.clear();
+            this->post_(peer, [](xmesh::compute::Session& session) {session.closed();});
+        }
     });
     this->_queue.stop();
+    this->_worker.wait();
     this->_loop.stop();
+    this->_uploads.clear();
     this->_server.reset();
 }
 
@@ -158,7 +169,8 @@ void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, co
     channel.close = [wire]() {if (const std::shared_ptr<x::net::WebSocket> open = wire.lock()) open->close(1008, "refused");};
     channel.ask = [this, weak](const x::security::Device& device) {
         const std::function<void(const bool)> answer = [this, weak](const bool accepted) {
-            this->_loop.post([weak, accepted]() {if (const std::shared_ptr<Peer> open = weak.lock()) open->session->decide(accepted);});
+            if (const std::shared_ptr<Peer> open = weak.lock())
+                this->post_(open, [accepted](xmesh::compute::Session& session) {session.decide(accepted);});
         };
 
         if (this->_approve) this->_approve(device, answer);
@@ -167,11 +179,47 @@ void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, co
 
     peer->socket = socket;
     peer->session = std::make_unique<xmesh::compute::Session>(this->services_(), std::move(channel), address);
-    // The peer is held during each call: a close inside it does not free it
-    socket->onText([weak](std::string_view text) {if (const std::shared_ptr<Peer> open = weak.lock()) open->session->onText(text);});
-    socket->onBinary([weak](std::string_view data) {if (const std::shared_ptr<Peer> open = weak.lock()) open->session->onBinary(data);});
-    socket->onClose([this, weak]() {if (const std::shared_ptr<Peer> open = weak.lock()) (void)this->_peers.erase(open);});
+    socket->onText([this, weak](std::string_view text) {
+        if (const std::shared_ptr<Peer> open = weak.lock()) this->deliver_(open, std::string(text), false);
+    });
+    socket->onBinary([this, weak](std::string_view data) {
+        if (const std::shared_ptr<Peer> open = weak.lock()) this->deliver_(open, std::string(data), true);
+    });
+    socket->onClose([this, weak]() {
+        // Once: stop() takes the peers before it closes them
+        if (const std::shared_ptr<Peer> open = weak.lock(); open && this->_peers.erase(open) != 0)
+            this->post_(open, [](xmesh::compute::Session& session) {session.closed();});
+    });
     this->_peers.insert(peer);
+}
+
+void xmesh::compute::Node::post_(std::shared_ptr<Peer> peer, std::function<void(xmesh::compute::Session&)> call)
+{
+    // The peer is held until the call ends
+    this->_worker.post([peer = std::move(peer), call = std::move(call)]() {
+        try {
+            call(*peer->session);
+        } catch (const std::exception&) {
+            // Not an answer of the protocol: the client is told by the close
+            if (const std::shared_ptr<x::net::WebSocket> open = peer->socket.lock()) open->close(1011, "internal error");
+        }
+    });
+}
+
+void xmesh::compute::Node::deliver_(const std::shared_ptr<Peer>& peer, std::string data, const bool binary)
+{
+    const std::size_t cost = data.size() + MESSAGE_COST;
+
+    if (!peer->backlog.add(cost)) {
+        if (const std::shared_ptr<x::net::WebSocket> open = peer->socket.lock()) open->close(1009, "too much at once");
+        return;
+    }
+    // The backlog lives in the peer the task holds
+    this->post_(peer, [data = std::move(data), binary, cost, &backlog = peer->backlog](xmesh::compute::Session& session) {
+        backlog.done(cost);
+        if (binary) session.onBinary(data);
+        else session.onText(data);
+    });
 }
 
 _nodiscard std::vector<std::string> xmesh::compute::Node::addresses(void) const

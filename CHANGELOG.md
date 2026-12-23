@@ -20,6 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comparison of two scans of one place: what appeared, moved or is gone, as figures and as coloured models (`xmesh compare`, terminal menu, Qt window, web viewer)
 - Packages (RPM, DEB, MinGW, Windows zip), CI workflows, `setup.sh`, shell completions, desktop entry, HTML documentation
 
+### Changed
+- Compute link: a cut WebSocket upload (CLI, web) is removed and starts over
+- Compute link: the phone resumes a cut upload for 1 hour
+- Compute link: models and logs are fetched by pieces of 1 MiB (`?offset=`, `X-File-Size`)
+
+### Fixed
+- Compute node: hashing and file reads left the network loop (worker thread)
+- Compute node: digest advanced per piece, reads and queued bytes bounded
+- Compute node: partial uploads removed on error, disconnect or 1 hour idle
+- Android app: a download that fails leaves no half written model
+
 ## v1.1.0 - 2026-12-23
 ### Added
 - Gaussian splats: `xmesh splat` trains them with Brush from the cameras of a built model; shown as points in the Qt window and the web viewer, exported as `.splat` or `.ply`, in the scale of the model

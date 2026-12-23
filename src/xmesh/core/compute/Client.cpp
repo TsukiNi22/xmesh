@@ -308,9 +308,8 @@ _nodiscard std::string xmesh::compute::Client::submit(const std::filesystem::pat
         offset = received;
         if (progress) progress(offset, size);
     }
-    // Sha256 of the whole capture checked by the node: gigabytes take a while
     this->send_({{"t", "submit"}, {"id", id}});
-    return this->expect_("submitted", 600s).at("job").value("id", "");
+    return this->expect_("submitted").at("job").value("id", "");
 }
 
 _nodiscard x::app::Value xmesh::compute::Client::jobs(void)

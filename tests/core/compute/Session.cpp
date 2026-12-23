@@ -25,6 +25,7 @@ File Description:
 #include "x/security/crypto/bytes.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
+#include <filesystem>
 #include <optional>
 #include <chrono>
 #include <string>
@@ -70,6 +71,14 @@ class SessionTest: public ::testing::Test {
         };
 
         void say_(const x::app::Value& message) {this->_session.onText(message.dump());};
+
+        // The token of the welcome
+        std::string token_(void) const
+        {
+            for (const x::app::Value& message: this->_sent)
+                if (message.value("t", "") == "welcome") return message.value("token", "");
+            return "";
+        };
 
         // The last message of the node
         x::app::Value last_(void) const {return this->_sent.empty() ? x::app::Value::object() : this->_sent.back();};
@@ -179,6 +188,64 @@ TEST_F(SessionTest, UploadBuildAndDownload) {
     this->say_({{"t", "remove"}, {"id", job}});
     EXPECT_EQ(this->last_().value("t", ""), "removed");
     EXPECT_TRUE(this->_queue.jobs().empty());
+}
+
+TEST_F(SessionTest, UploadRemovedWhenTheConnectionIsGone) {
+    this->pair_();
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 6}});
+
+    const std::string upload = this->last_().value("id", "");
+    const std::string device = this->_tokens.device(this->token_()).value_or("");
+
+    this->_session.onBinary("abc");
+    this->_session.closed();
+    EXPECT_EQ(this->_uploads.find(upload, device), std::nullopt);
+    EXPECT_FALSE(this->_session.ready());
+}
+
+TEST_F(SessionTest, AnotherUploadRemovesThePrevious) {
+    this->pair_();
+
+    const std::string device = this->_tokens.device(this->token_()).value_or("");
+
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 6}});
+
+    const std::string first = this->last_().value("id", "");
+
+    this->say_({{"t", "upload"}, {"name", "mug"}, {"size", 3}});
+
+    const std::string second = this->last_().value("id", "");
+
+    EXPECT_EQ(this->_uploads.find(first, device), std::nullopt);
+    EXPECT_NE(this->_uploads.find(second, device), std::nullopt);
+}
+
+TEST_F(SessionTest, TooManyBytesRemoveTheUpload) {
+    this->pair_();
+
+    const std::string device = this->_tokens.device(this->token_()).value_or("");
+
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 2}});
+
+    const std::string upload = this->last_().value("id", "");
+
+    this->_session.onBinary("abc");
+    EXPECT_EQ(this->last_().value("t", ""), "error");
+    EXPECT_EQ(this->_uploads.find(upload, device), std::nullopt);
+    EXPECT_FALSE(this->_closed);
+}
+
+TEST_F(SessionTest, NothingReadAfterAFailure) {
+    this->pair_();
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 6}});
+    this->_session.onText("not json");
+
+    const std::size_t sent = this->_sent.size();
+
+    this->say_({{"t", "jobs"}});
+    this->_session.onBinary("abc");
+    EXPECT_EQ(this->_sent.size(), sent);
+    EXPECT_TRUE(std::filesystem::is_empty(this->_folder / "uploads"));
 }
 
 TEST_F(SessionTest, RefusedRequestKeepsTheLink) {

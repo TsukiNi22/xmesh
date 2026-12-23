@@ -76,7 +76,7 @@ class Client {
     public:
         // ---------- Pre-Function -------- //
         void connect(const xmesh::compute::Target& target);
-        // Uploaded, resumed where a previous try stopped, then queued. Returns the job id
+        // Uploaded then queued, the node removes it when the connection is lost. Returns the job id
         _nodiscard std::string submit(const std::filesystem::path& archive, const xmesh::compute::Transfer& progress = {});
         // Waits for the end of the job and returns it, or its last state when stopped
         _nodiscard x::app::Value follow(const std::string& id, const xmesh::compute::Watch& watch = {}, const std::stop_token& stop = {});

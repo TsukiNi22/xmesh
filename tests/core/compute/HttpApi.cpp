@@ -24,6 +24,9 @@ File Description:
 #include "xmesh/core/compute/HttpApi.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
+#include <filesystem>
+#include <algorithm>
+#include <utility>
 #include <chrono>
 #include <string>
 
@@ -110,6 +113,41 @@ TEST_F(HttpApiTest, UploadBuildAndResult) {
     EXPECT_EQ(result.type, "model/gltf-binary");
     EXPECT_EQ(result.body, "model");
     EXPECT_EQ(x::app::Value::parse(this->call_("GET", "/api/jobs").body)["jobs"].size(), 1U);
+
+    // The rest of the model, then its end
+    const x::net::Response rest = this->call_("GET", "/api/result/" + job, "", "offset=2");
+    const std::pair<std::string, std::string> whole{"X-File-Size", "5"};
+
+    EXPECT_EQ(rest.body, "del");
+    EXPECT_NE(std::find(rest.headers.begin(), rest.headers.end(), whole), rest.headers.end());
+    EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=5").body, "");
+    EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=6").status, 400);
+    EXPECT_EQ(this->call_("GET", "/api/result/" + job, "", "offset=x").status, 400);
+    EXPECT_EQ(this->call_("GET", "/api/log/" + job, "", "offset=-1").status, 400);
+}
+
+TEST_F(HttpApiTest, ModelSentByPieces) {
+    const std::filesystem::path large = this->_folder / "large";
+
+    tests::tools::put(large, std::string(xmesh::compute::CHUNK + 3, 'm'));
+
+    xmesh::compute::JobQueue queue{this->_folder / "big", [&large](xmesh::compute::QueuedJob&, const std::filesystem::path&,
+        const xmesh::compute::Progress&, const std::stop_token&) {return large;}};
+    xmesh::compute::HttpApi api{xmesh::compute::Services{this->_auth, this->_registry, this->_uploads, queue,
+        this->_tokens, "node"}};
+    x::net::Request request;
+
+    tests::tools::put(this->_folder / "capture.xcap", "capture");
+
+    const std::string job = queue.submit("phone", "cup", this->_folder / "capture.xcap").id;
+
+    EXPECT_TRUE(queue.step());
+    request.method = "GET";
+    request.path = "/api/result/" + job;
+    request.headers["authorization"] = "Bearer " + this->_token;
+    EXPECT_EQ(api.handle(request).body.size(), xmesh::compute::CHUNK);
+    request.query = "offset=" + std::to_string(xmesh::compute::CHUNK);
+    EXPECT_EQ(api.handle(request).body, "mmm");
 }
 
 TEST_F(HttpApiTest, Refusals) {

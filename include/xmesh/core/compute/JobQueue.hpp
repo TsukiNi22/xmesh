@@ -36,6 +36,7 @@ File Description:
     #include <thread>                        // std::jthread
     #include <vector>                        // std::vector
     #include <mutex>                         // std::mutex
+    #include <array>                         // std::array
 
 namespace xmesh::compute { // namespace start
 
@@ -48,6 +49,10 @@ enum class QueueState {
     Failed,
     Cancelled,
 };
+
+//----------------------------------------------------------------//
+/* DEFINE */
+inline constexpr std::array<std::string_view, 5> STATE_NAMES = {"waiting", "running", "done", "failed", "cancelled"}; // as QueueState
 
 //----------------------------------------------------------------//
 /* STRUCT */
@@ -128,7 +133,7 @@ class JobQueue {
 
 //----------------------------------------------------------------//
 /* PROTOTYPE */
-_nodiscard std::string_view state_name(const xmesh::compute::QueueState state);
+_nodiscard inline std::string_view state_name(const xmesh::compute::QueueState state) {return xmesh::compute::STATE_NAMES[static_cast<std::size_t>(state)];};
 _nodiscard x::app::Value job_json(const xmesh::compute::QueuedJob& job); // without the owner
 // The complete upload becomes a waiting job. Throws InvalidArgument, Codec: see UploadStore::finish
 _nodiscard xmesh::compute::QueuedJob submit_upload(xmesh::compute::UploadStore& uploads, xmesh::compute::JobQueue& queue,

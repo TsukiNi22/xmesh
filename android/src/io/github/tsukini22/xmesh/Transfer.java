@@ -11,11 +11,13 @@ import android.provider.MediaStore;
 import io.github.tsukini22.x.shell.PinnedConnection;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.security.MessageDigest;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
@@ -42,11 +44,13 @@ final class Transfer {
 		this._token = token;
 	}
 
-	// The node keeps what it received: each attempt goes on from there
+	// The node knows an upload by its digest and keeps what it received: each attempt goes on from there
 	void send(File file, Progress progress) throws Exception {
+		String digest = digest(file);
+
 		for (int attempt = 1;; ++attempt) {
 			try {
-				this.upload(file, progress);
+				this.upload(file, digest, progress);
 				return;
 			} catch (Refused e) {
 				throw e;
@@ -57,9 +61,21 @@ final class Transfer {
 		}
 	}
 
-	private void upload(File file, Progress progress) throws Exception {
+	private static String digest(File file) throws Exception {
+		MessageDigest sha = MessageDigest.getInstance("SHA-256");
+		byte[] buffer = new byte[1 << 16];
+		StringBuilder hex = new StringBuilder();
+
+		try (InputStream in = new FileInputStream(file)) {
+			for (int n; (n = in.read(buffer)) > 0;) sha.update(buffer, 0, n);
+		}
+		for (byte b : sha.digest()) hex.append(String.format("%02x", b & 0xff));
+		return hex.toString();
+	}
+
+	private void upload(File file, String digest, Progress progress) throws Exception {
 		long size = file.length();
-		JSONObject body = new JSONObject().put("name", file.getName()).put("size", size);
+		JSONObject body = new JSONObject().put("name", file.getName()).put("size", size).put("sha256", digest);
 		JSONObject started = this.post("/api/upload", body.toString().getBytes("UTF-8"));
 		String id = started.getString("id");
 		long offset = started.getLong("offset");
@@ -88,48 +104,81 @@ final class Transfer {
 	// Into the downloads of the phone, its name is returned
 	String save(String path, String name) throws Exception {
 		String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
-		HttpsURLConnection connection = this.open(path);
 
-		try {
-			this.check(connection);
-			if (Build.VERSION.SDK_INT < 29) {
-				File folder = this._context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+		if (Build.VERSION.SDK_INT < 29) {
+			File folder = this._context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+			File part = new File(folder, safe + ".part"); // never a half written model under its name
 
-				try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(new File(folder, safe))) {
-					copy(in, out);
-				}
-				return safe;
-			}
-
-			ContentResolver resolver = this._context.getContentResolver();
-			ContentValues values = new ContentValues();
-
-			values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
-			values.put(MediaStore.MediaColumns.MIME_TYPE, safe.endsWith(".glb") ? "model/gltf-binary" : "text/plain");
-			values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-
-			Uri target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-
-			if (target == null) throw new IOException("no place in the downloads");
-			try (InputStream in = connection.getInputStream(); OutputStream out = resolver.openOutputStream(target)) {
-				copy(in, out);
+			try (OutputStream out = new FileOutputStream(part)) {
+				this.fetch(path, out);
 			} catch (Exception e) {
-				resolver.delete(target, null, null); // never a half written model
+				part.delete();
 				throw e;
 			}
-			values.clear();
-			values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-			resolver.update(target, values, null, null);
+			if (!part.renameTo(new File(folder, safe))) {
+				part.delete();
+				throw new IOException("the download was not written");
+			}
 			return safe;
-		} finally {
-			connection.disconnect();
 		}
+
+		ContentResolver resolver = this._context.getContentResolver();
+		ContentValues values = new ContentValues();
+
+		values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+		values.put(MediaStore.MediaColumns.MIME_TYPE, safe.endsWith(".glb") ? "model/gltf-binary" : "text/plain");
+		values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+		Uri target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+
+		if (target == null) throw new IOException("no place in the downloads");
+		try (OutputStream out = resolver.openOutputStream(target)) {
+			this.fetch(path, out);
+		} catch (Exception e) {
+			resolver.delete(target, null, null); // never a half written model
+			throw e;
+		}
+		values.clear();
+		values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+		resolver.update(target, values, null, null);
+		return safe;
 	}
 
-	private static void copy(InputStream in, OutputStream out) throws IOException {
-		byte[] buffer = new byte[1 << 16];
+	// The file comes in pieces: each request starts where the last one ended, up to the announced size
+	private void fetch(String path, OutputStream out) throws Exception {
+		long offset = 0;
+		long size = -1;
 
-		for (int n; (n = in.read(buffer)) > 0;) out.write(buffer, 0, n);
+		do {
+			HttpsURLConnection connection = this.open(path + "?offset=" + offset);
+
+			try {
+				this.check(connection);
+				if (size < 0) {
+					String announced = connection.getHeaderField("X-File-Size");
+
+					if (announced == null) throw new IOException("no size announced");
+					size = Long.parseLong(announced);
+				}
+				try (InputStream in = connection.getInputStream()) {
+					long read = copy(in, out);
+
+					if (read == 0 && offset < size) throw new IOException("the file did not arrive whole");
+					offset += read;
+				}
+			} finally {
+				connection.disconnect();
+			}
+		} while (offset < size);
+	}
+
+	// Returns the number of bytes copied
+	private static long copy(InputStream in, OutputStream out) throws IOException {
+		byte[] buffer = new byte[1 << 16];
+		long count = 0;
+
+		for (int n; (n = in.read(buffer)) > 0; count += n) out.write(buffer, 0, n);
+		return count;
 	}
 
 	private HttpsURLConnection open(String path) throws Exception {

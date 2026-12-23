@@ -20,11 +20,10 @@ File Description:
 #define _Attribute
 #define _Exception
 #include <utils/utils.hpp>
+#include "xmesh/core/compute/file_piece.hpp"
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/Session.hpp"
 #include "x/security/crypto/bytes.hpp"
-#include <algorithm>
-#include <fstream>
 #include <utility>
 
 [[noreturn]] static void refuse(const utils::exception::InternalCode code, const std::string& reason)
@@ -41,9 +40,24 @@ xmesh::compute::Session::Session(xmesh::compute::Services services, xmesh::compu
 void xmesh::compute::Session::fail_(const std::string& reason)
 {
     this->send_({{"t", "error"}, {"message", reason}});
-    this->_attempt.reset();
-    this->_ready = false;
+    this->closed();
     this->_channel.close();
+}
+
+void xmesh::compute::Session::abandon_(void)
+{
+    if (this->_upload.empty()) return;
+    this->_services.uploads.abandon(this->_upload, this->_claim);
+    this->_upload.clear();
+}
+
+void xmesh::compute::Session::closed(void)
+{
+    this->abandon_();
+    this->_attempt.reset();
+    this->_pending.reset();
+    this->_ready = false;
+    this->_closed = true;
 }
 
 _nodiscard bool xmesh::compute::Session::revoked_(void)
@@ -59,6 +73,7 @@ void xmesh::compute::Session::onText(std::string_view text)
 {
     std::string type;
 
+    if (this->_closed) return;
     try {
         const x::app::Value message = x::app::Value::parse(text);
 
@@ -80,6 +95,7 @@ void xmesh::compute::Session::onText(std::string_view text)
 
 void xmesh::compute::Session::onBinary(std::string_view data)
 {
+    if (this->_closed) return;
     if (!this->_ready) return this->fail_("authentication needed");
     if (this->revoked_()) return;
     try {
@@ -87,7 +103,7 @@ void xmesh::compute::Session::onBinary(std::string_view data)
         this->_offset = this->_services.uploads.write(this->_upload, this->_device.id, this->_offset, data);
         this->send_({{"t", "received"}, {"id", this->_upload}, {"offset", this->_offset}});
     } catch (const utils::exception::IException& e) {
-        this->_upload.clear();
+        this->abandon_();
         this->send_({{"t", "error"}, {"message", e.info()}, {"request", "upload"}});
     }
 }
@@ -167,14 +183,17 @@ void xmesh::compute::Session::command_(const std::string& type, const x::app::Va
         const xmesh::compute::Upload upload = this->_services.uploads.begin(this->_device.id, message.value("name", ""),
             message.value("size", std::uint64_t{0}), message.value("sha256", ""));
 
+        // One upload per session: the one it leaves is removed
+        if (upload.id != this->_upload) this->abandon_();
         this->_upload = upload.id;
+        this->_claim = upload.claim;
         this->_offset = upload.received;
         this->send_({{"t", "upload"}, {"id", upload.id}, {"offset", upload.received}, {"chunk", xmesh::compute::CHUNK}});
     } else if (type == "submit") {
         const xmesh::compute::QueuedJob job = xmesh::compute::submit_upload(this->_services.uploads, this->_services.queue,
             id, this->_device.id);
 
-        this->_upload.clear();
+        if (id == this->_upload) this->_upload.clear();
         this->send_({{"t", "submitted"}, {"job", xmesh::compute::job_json(job)}});
     } else if (type == "jobs") {
         x::app::Value jobs = x::app::Value::array();
@@ -198,18 +217,10 @@ void xmesh::compute::Session::download_(const std::string& id, const std::uint64
 {
     const std::filesystem::path file = log ? this->_services.queue.buildLog(id, this->_device.id)
         : this->_services.queue.result(id, this->_device.id);
-    const std::uint64_t size = std::filesystem::file_size(file);
-    std::ifstream stream(file, std::ios::binary);
+    const xmesh::compute::FilePiece piece = xmesh::compute::read_piece(file, offset);
 
-    if (offset > size) refuse(utils::exception::InternalCode::InvalidArgument, "offset past the end of the file");
-
-    std::string data(static_cast<std::size_t>(std::min<std::uint64_t>(size - offset, xmesh::compute::CHUNK)), '\0');
-
-    stream.seekg(static_cast<std::streamoff>(offset));
-    stream.read(data.data(), static_cast<std::streamsize>(data.size()));
-    if (!stream) refuse(utils::exception::InternalCode::Read, "file not readable");
-    this->send_({{"t", "chunk"}, {"id", id}, {"offset", offset}, {"size", size}});
-    this->_channel.binary(data);
+    this->send_({{"t", "chunk"}, {"id", id}, {"offset", offset}, {"size", piece.size}});
+    this->_channel.binary(piece.data);
 }
 
 void xmesh::compute::Session::push(const xmesh::compute::QueuedJob& job)
