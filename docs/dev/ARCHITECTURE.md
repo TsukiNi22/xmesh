@@ -17,7 +17,10 @@ xmesh/
 │       ├── tty/              jobs and exports
 │       └── gui/              Qt window and viewer
 ├── web/                      3D viewer
-└── android/                  camera, ARCore, capture guide, preview
+├── android/                  camera, ARCore, capture guide, preview
+├── cmake/                    packaging, desktop entry, completions
+├── docs/ · readme/           pages, detail of the README
+└── setup.sh · xsuite.toml    package repository, entry of the suite
 ```
 
 | Replaced by libx | In xmesh |

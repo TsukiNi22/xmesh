@@ -1,26 +1,119 @@
 # xmesh
 
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/github/v/release/TsukiNi22/xmesh">
+  <img alt="CI" src="https://github.com/TsukiNi22/xmesh/actions/workflows/ci.yml/badge.svg">
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/TsukiNi22/xmesh">
+  <img alt="License" src="https://img.shields.io/github/license/TsukiNi22/xmesh">
+</p>
+
+> [!TIP]
+> Documentation [TsukiNi22/xmesh](https://tsukini22.github.io/xmesh/docs/) (v1.2.0).
+
 Turns photos or a phone walk-through into a 3D file at real scale.
 
 > [!NOTE]
-> Early version: not released, the engines and the Android app were never run by the author yet (see [the spike](docs/dev/SPIKE.md)).
+> Early version: the author never ran the engines or the Android app yet ([spike](docs/dev/SPIKE.md)).
+
+### Table of Contents
+ - [Features](#features)
+ - [Dependencies](#dependencies)
+ - [Packages](#packages)
+ - [Quick Setup 1 (All)](#quick-setup---1-all)
+ - [Quick Setup 2 (Limited)](#quick-setup---2-limited)
+ - [Usage](#usage)
+ - [Unit tests](#unit-tests)
+ - [Workflows/Release](#workflowsrelease)
+ - [License](#license)
 
 ## Features
-- **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
-- **Rooms:** walk with an ARCore phone, the model comes out at real scale
-- **Measures:** lengths, areas and volumes on the model, indications rather than surveying
-- **Floor plan:** walls of a room cut at a chosen height, SVG or PDF at a round scale
-- **Comparison:** what appeared, moved or is gone between two scans of one place
-- **Splats:** gaussian splats trained with Brush from the same cameras, for the looks of a scene
-- **Preview on the phone:** during a room walk, what the depth sensor already covered
-- **Turntable:** masks of a turning object, merge of a second pass (object laid another way)
-- **Cleanup:** floor, loose pieces, holes, decimation, watertight solid to print
-- **Compute link:** send a scan to a stronger machine, fetch the model and its log back
-- **Scale:** printed marker, reference object (card, A4) or measured distance
-- **Rebuild:** COLMAP with OpenMVS, COLMAP dense or AliceVision, resumed after an interruption
-- **Export:** GLB, OBJ, PLY, STL
+- **Capture:** photos, video, computer camera, Android phone, ARCore room walk
+- **Real scale:** printed marker, card or A4 sheet, measured distance, phone positions
+- **Model:** cleanup, watertight solid, second pass merge, gaussian splats
+- **Results:** GLB, OBJ, PLY, STL, measures, floor plan, scan comparison
 - **Interfaces:** command line, terminal, Qt window, web viewer
-- **Private:** everything stays on your machines, paired with a code, no telemetry
+- **Private:** everything stays on your machines, paired with a code
+
+## Dependencies
+> [!CAUTION]
+> This project's license does not apply to the content of the dependencies used by `xmesh`.
+
+| Name + Link | Status | Last Update |
+| ----------- | ------ | ----------- |
+| [libutils](https://github.com/TsukiNi22/libutils) | ![](https://github.com/TsukiNi22/libutils/actions/workflows/dispatch.yml/badge.svg) | ![](https://img.shields.io/github/last-commit/TsukiNi22/libutils) |
+| [libx](https://github.com/TsukiNi22/libx) | ![](https://github.com/TsukiNi22/libx/actions/workflows/ci.yml/badge.svg) | ![](https://img.shields.io/github/last-commit/TsukiNi22/libx) |
+
+Programs run by xmesh, installed by you (`xmesh --doctor` checks them):
+
+| Program | Used for |
+| ------- | -------- |
+| [COLMAP](https://colmap.github.io) | every rebuild |
+| [OpenMVS](https://github.com/cdcseacave/openMVS) | mesh and texture (default engine) |
+| [AliceVision](https://alicevision.org) | other engine |
+| [FFmpeg](https://ffmpeg.org) | videos, cameras |
+| [Brush](https://github.com/ArthurBrussee/brush) | gaussian splats |
+
+Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
+
+| Name | Version | Fedora (`dnf`) | Debian/Ubuntu (`apt`) |
+| ---- | ------- | -------------- | --------------------- |
+| clang | C++20 | `clang` | `clang` |
+| CMake | 3.20 | `cmake` | `cmake` |
+| libutils | 5.0 | `libutils-dev` | `libutils-dev` |
+| libx | 0.6 | `libx libx-ui-dev` | `libx libx-ui-dev` |
+| OpenSSL | 3 | `openssl-devel` | `libssl-dev` |
+| nlohmann/json | 3 | `json-devel` | `nlohmann-json3-dev` |
+| toml++ | 3 | `tomlplusplus-devel` | `libtomlplusplus-dev` |
+| Qt, optional (window) | 6.4 | `qt6-qtbase-devel` | `qt6-base-dev` |
+| OpenCV, optional (markers, masks) | 4.7 | `opencv-devel` | `libopencv-dev` |
+
+## Packages
+> [!NOTE]
+> `xmesh-pre` is the pre-release channel.
+
+| File Name | Content |
+| --------- | ------- |
+| `xmesh` | program, desktop entry, completions |
+| `mingw64-xmesh` | Windows program, MinGW sysroot |
+| `xmesh-windows-x64.zip` | Windows program with its DLLs |
+| `xmesh.apk` | Android application |
+
+## Quick Setup - 1 (all)
+> Setup into `/usr/local`
+
+### Clone the repository
+```bash
+git clone https://github.com/TsukiNi22/xmesh.git
+cd xmesh
+```
+
+### Build & install
+```bash
+export BUILD_DIR=build
+cmake -S . -B $BUILD_DIR -DCMAKE_BUILD_TYPE=Optimized
+sudo cmake --build $BUILD_DIR --target install --parallel $(nproc)
+```
+
+## Quick Setup - 2 (Limited)
+> Setup into `/usr`
+
+> [!WARNING]
+> Limited to fedora-based (rpm), debian-based (deb) and arch-based (pacman) systems.
+
+The script adds the package repository, imports its key, then installs.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash -s -- --install
+```
+or with `wget`:
+```bash
+wget -qO- https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash -s -- --install
+```
+
+| Argument | Effect |
+| -------- | ------ |
+| `--install` | installs after adding the repository |
+| `--no-sudo` | runs without `sudo`, as root |
 
 ## Usage
 ```bash
@@ -30,58 +123,37 @@ xmesh build cube --quality normal
 xmesh scale cube --marker 40            # side of the printed markers, in mm
 xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
-xmesh measure cube                      # surface and volume, --points for picked places
+xmesh measure cube                      # surface and volume
 xmesh view cube --web
 ```
 
-Gaussian splats of a built model (needs [Brush](https://github.com/ArthurBrussee/brush) and a model built with the `openmvs` or `colmap-dense` engine):
+| Command | Opens |
+| ------- | ----- |
+| `xmesh` | Qt window, terminal interface without display |
+| `xmesh --tty` | terminal interface |
+| `xmesh --help` | every command and option |
 
+Settings are in `~/.config/xmesh/settings.toml`, projects in `~/.local/share/xmesh/projects`.
+
+More: [turntable, rooms, splats](readme/usage.md), [compute on another machine](readme/link.md), [Android app](readme/android.md).
+
+## Unit tests
 ```bash
-xmesh splat cube
-xmesh export cube cube.splat
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTS=ON
+cmake --build build --parallel $(nproc)
+ctest --test-dir build --output-on-failure
+android/check.sh                        # Java of the Android app
 ```
 
-Floor plan of a room, then what changed since another scan of it:
+## Workflows/Release
+### Workflows
+- `ci.yml`: lint, tests, packages, APK, release and docs, on the workflows of libx
 
-```bash
-xmesh plan room room.pdf                # cut 1.2 m above the floor, --cut to choose
-xmesh compare room room-later           # --tolerance to choose what counts as a change
-```
+### Pre-Release (unstable)
+Tag `vX.Y.Z-pre`, or `[build]` in the commit message.
 
-A small object on a turntable, then a second pass laid on its side:
-
-```bash
-xmesh new cup --mode turntable
-xmesh import cup ~/photos/cup
-xmesh masks cup --background empty.jpg  # the scene without the object
-xmesh build cup
-xmesh merge cup cup-side                # another project, built the same way
-xmesh clean cup --reset                 # back to the model of the build
-```
-
-Build on another machine:
-
-```bash
-xmesh serve                             # on the machine that builds: shows its link and pairing code
-xmesh send cube node --code K7F-29Q-XM4 # on yours: upload, follow, fetch cube.glb and its log
-xmesh jobs node                         # later: list, get, cancel or remove the jobs
-```
-
-The Android app is built on the shell of [libx](https://github.com/TsukiNi22/libx) from [`android/app.conf`](android/app.conf):
-
-```bash
-android/fetch_arcore.sh                 # once: the ARCore library, from Google
-build_apk.sh android/app.conf           # script of the libx shell
-```
-
-The room walk uses [Google Play Services for AR](https://play.google.com/store/apps/details?id=com.google.ar.core), under Google's terms and privacy policy. Without it, the photo modes work the same.
-
-`xmesh --help` lists every command, `xmesh --doctor` checks the programs it needs: COLMAP, OpenMVS or AliceVision, FFmpeg, Brush for the splats.
-
-## Documentation
-- [Idea](docs/dev/IDEA.md)
-- [Architecture](docs/dev/ARCHITECTURE.md)
-- [Roadmap](docs/dev/ROADMAP.md)
+### Release (stable)
+Tag `vX.Y.Z`.
 
 ## License
-[MIT](LICENSE)
+[MIT](LICENSE), [third party notices](THIRD_PARTY_NOTICES.md).

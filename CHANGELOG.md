@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Floor plan of a scanned room, as SVG or PDF at a round scale (`xmesh plan`, terminal menu, Qt window, web viewer)
 - Comparison of two scans of one place: what appeared, moved or is gone, as figures and as coloured models (`xmesh compare`, terminal menu, Qt window, web viewer)
+- Packages (RPM, DEB, MinGW, Windows zip), CI workflows, `setup.sh`, shell completions, desktop entry, HTML documentation
 
 ## v1.1.0 - 2026-12-23
 ### Added
