@@ -1,0 +1,31 @@
+## Compilation
+*.o
+*.a
+*.so
+*.exe
+a.out
+
+## Vim
+*.sw*
+*~
+
+## CMake
+/build
+/build-*/
+compile_commands.json
+__pycache__
+
+## Clangd
+/.cache
+
+## Packages (CPack)
+*.rpm
+*.deb
+_CPack_Packages/
+
+## Android
+/android/build/
+/android/release.jks
+
+## Bundles
+/dist/
