@@ -1,0 +1,118 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file HttpApi.cpp
+
+File Description:
+##  Errors as {"error"}: 401 without a valid token, 404 unknown route, 400 refused request
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xmesh/core/compute/protocol.hpp"
+#include "xmesh/core/compute/HttpApi.hpp"
+#include "x/app/paths/files.hpp"
+#include <charconv>
+#include <utility>
+
+static constexpr std::string_view BEARER = "Bearer ";
+
+// The part of the path after `prefix`, empty: another route
+static std::string tail(const std::string& path, std::string_view prefix)
+{
+    return path.starts_with(prefix) ? path.substr(prefix.size()) : "";
+}
+
+static x::net::Response failure(const std::string& reason, const int status)
+{
+    return x::net::Response::json({{"error", reason}}, status);
+}
+
+_nodiscard std::optional<std::string> xmesh::compute::HttpApi::device_(const x::net::Request& request) const
+{
+    const std::string_view header = request.header("authorization");
+
+    if (!header.starts_with(BEARER)) return std::nullopt;
+
+    const std::optional<std::string> device = this->_services.tokens.device(header.substr(BEARER.size()));
+
+    if (!device) return std::nullopt;
+
+    const std::optional<x::security::Device> known = this->_services.registry.find(*device);
+
+    if (!known || known->banned) return std::nullopt;
+    return device;
+}
+
+_nodiscard x::net::Response xmesh::compute::HttpApi::handle(const x::net::Request& request)
+{
+    const std::optional<std::string> device = this->device_(request);
+
+    if (!device) return failure("authentication needed", 401);
+    try {
+        return this->route_(request, *device);
+    } catch (const utils::exception::IException& e) {
+        return failure(e.info(), 400);
+    } catch (const std::exception&) { // not JSON, or a value of the wrong type
+        return failure("malformed request", 400);
+    }
+}
+
+_nodiscard x::net::Response xmesh::compute::HttpApi::route_(const x::net::Request& request, const std::string& device)
+{
+    const bool post = request.method == "POST";
+
+    if (post && request.path == "/api/upload") {
+        const x::app::Value body = x::app::Value::parse(request.body);
+        const xmesh::compute::Upload upload = this->_services.uploads.begin(device, body.value("name", ""),
+            body.value("size", std::uint64_t{0}), body.value("sha256", ""));
+
+        return x::net::Response::json({{"id", upload.id}, {"offset", upload.received}, {"chunk", xmesh::compute::CHUNK}});
+    }
+    if (const std::string id = tail(request.path, "/api/upload/"); post && !id.empty()) {
+        const std::string text = request.parameter("offset").value_or("");
+        std::uint64_t offset = 0;
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), offset);
+
+        if (error != std::errc{} || end != text.data() + text.size()) return failure("offset expected", 400);
+        return x::net::Response::json({{"offset", this->_services.uploads.write(id, device, offset, request.body)}});
+    }
+    if (const std::string id = tail(request.path, "/api/finish/"); post && !id.empty()) {
+        const xmesh::compute::QueuedJob job = xmesh::compute::submit_upload(this->_services.uploads, this->_services.queue, id, device);
+
+        return x::net::Response::json({{"job", xmesh::compute::job_json(job)}});
+    }
+    if (const std::string id = tail(request.path, "/api/cancel/"); post && !id.empty())
+        this->_services.queue.cancel(id, device);
+    else if (const std::string result = tail(request.path, "/api/result/"); !post && !result.empty()) {
+        const std::optional<std::string> model = x::app::read_file(this->_services.queue.result(result, device),
+            xmesh::compute::MAX_CAPTURE);
+
+        if (!model) return failure("model not readable", 400);
+        return x::net::Response{200, "model/gltf-binary", *model, {{"Cache-Control", "no-store"}}};
+    } else if (const std::string logged = tail(request.path, "/api/log/"); !post && !logged.empty()) {
+        const std::optional<std::string> text = x::app::read_file(this->_services.queue.buildLog(logged, device), xmesh::compute::MAX_CAPTURE);
+
+        if (!text) return failure("log not readable", 400);
+        return x::net::Response{200, "text/plain; charset=utf-8", *text, {{"Cache-Control", "no-store"}}};
+    } else if (post || request.path != "/api/jobs") {
+        return failure("unknown route", 404);
+    }
+
+    x::app::Value jobs = x::app::Value::array();
+
+    for (const xmesh::compute::QueuedJob& job: this->_services.queue.jobs(device))
+        jobs.push_back(xmesh::compute::job_json(job));
+    return x::net::Response::json({{"jobs", jobs}});
+}

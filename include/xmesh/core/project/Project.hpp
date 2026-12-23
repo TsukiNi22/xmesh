@@ -88,6 +88,12 @@ class Project {
 _nodiscard bool valid_name(std::string_view name);
 // Throws InvalidArgument: bad name or already used
 _nodiscard xmesh::project::Project create_project(const std::filesystem::path& root, const std::string& name, const xmesh::capture::Mode mode);
+// A new project from a .xcap. Throws InvalidArgument: bad name or already used. Throws Codec, Read: bad capture
+_nodiscard xmesh::project::Project import_project(const std::filesystem::path& root, const std::string& name,
+    const std::filesystem::path& archive);
+// `wanted`, or `wanted`-2, -3... when used ("scan" when it is not a valid name)
+_nodiscard std::string free_name(const std::filesystem::path& root, const std::string& wanted);
+_nodiscard std::string timestamp(void); // local time, "2026-12-23 14:05:00"
 // A name of `root` or the path of a project folder
 _nodiscard xmesh::project::Project open_project(const std::filesystem::path& root, const std::string& name);
 _nodiscard std::vector<std::string> list_projects(const std::filesystem::path& root); // sorted

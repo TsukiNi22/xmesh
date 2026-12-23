@@ -31,15 +31,19 @@ static constexpr const char* DESCRIPTION =
     "Commands:\n"
     "  xmesh                                 the interface (graphical, or in the terminal with --tty / without display)\n"
     "  xmesh new <name> [--mode m]           create a project\n"
-    "  xmesh import <name> <file|folder>...  add photos or videos (the project is created)\n"
+    "  xmesh import <name> <file|folder>...  add photos or videos, or one capture file .xcap (the project is created)\n"
     "  xmesh capture <name>                  take photos with a camera of this computer\n"
     "  xmesh cameras                         list the cameras\n"
     "  xmesh build <name>                    rebuild the model (Ctrl+C stops, a next build resumes)\n"
     "  xmesh scale <name> ...                --distance, --reference with --corners, or --marker\n"
-    "  xmesh export <name> <file>            write .glb, .obj, .ply or .stl\n"
+    "  xmesh export <name> <file>            write .glb, .obj, .ply or .stl, or the capture as .xcap\n"
     "  xmesh list | show <name> | delete <name>\n"
     "  xmesh marker <id> <mm> <file.svg>     printable marker giving the scale\n"
-    "  xmesh view [name]                     the 3D viewer (--web: in the browser)";
+    "  xmesh view [name]                     the 3D viewer (--web: in the browser)\n"
+    "  xmesh serve                           compute for a phone or another machine, paired with the code shown\n"
+    "  xmesh send <name|file.xcap> <node>    rebuild on that node, then fetch the model and its log\n"
+    "  xmesh jobs <node> [cancel|remove|get <id>]           the jobs of this machine on a node\n"
+    "  xmesh devices [revoke|trust|untrust <id>|forget <node>]  paired devices, known nodes";
 
 // Returns the exit code of the run
 static int run(const int argc, const char* const argv[])

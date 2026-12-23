@@ -1,0 +1,218 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Session.cpp
+
+File Description:
+##  Messages of the compute link: nothing but the pairing is answered before the authentication
+\**************************************************************/
+
+#define _Attribute
+#define _Exception
+#include <utils/utils.hpp>
+#include "xmesh/core/compute/protocol.hpp"
+#include "xmesh/core/compute/Session.hpp"
+#include "x/security/crypto/bytes.hpp"
+#include <algorithm>
+#include <fstream>
+#include <utility>
+
+[[noreturn]] static void refuse(const utils::exception::InternalCode code, const std::string& reason)
+{
+    throw utils::exception::ErrorException(code, reason);
+}
+
+xmesh::compute::Session::Session(xmesh::compute::Services services, xmesh::compute::Channel channel, std::string address)
+: _services{std::move(services)}, _channel{std::move(channel)}, _address{std::move(address)}
+{
+    /* Nothing */
+}
+
+void xmesh::compute::Session::fail_(const std::string& reason)
+{
+    this->send_({{"t", "error"}, {"message", reason}});
+    this->_attempt.reset();
+    this->_ready = false;
+    this->_channel.close();
+}
+
+_nodiscard bool xmesh::compute::Session::revoked_(void)
+{
+    const std::optional<x::security::Device> device = this->_services.registry.find(this->_device.id);
+
+    if (device && !device->banned) return false;
+    this->fail_("this device was revoked");
+    return true;
+}
+
+void xmesh::compute::Session::onText(std::string_view text)
+{
+    std::string type;
+
+    try {
+        const x::app::Value message = x::app::Value::parse(text);
+
+        type = message.value("t", "");
+        if (!this->_ready) {
+            if (type == "hello" && !this->_attempt) this->hello_(message);
+            else if (type == "auth" && this->_attempt && !this->_pending) this->auth_(message);
+            else this->fail_("authentication needed");
+        } else if (!this->revoked_()) {
+            this->command_(type, message);
+        }
+    } catch (const utils::exception::IException& e) {
+        if (this->_ready) this->send_({{"t", "error"}, {"message", e.info()}, {"request", type}});
+        else this->fail_(e.info());
+    } catch (const std::exception&) { // not JSON, or a value of the wrong type
+        this->fail_("malformed message");
+    }
+}
+
+void xmesh::compute::Session::onBinary(std::string_view data)
+{
+    if (!this->_ready) return this->fail_("authentication needed");
+    if (this->revoked_()) return;
+    try {
+        if (this->_upload.empty()) refuse(utils::exception::InternalCode::InvalidArgument, "no upload under way");
+        this->_offset = this->_services.uploads.write(this->_upload, this->_device.id, this->_offset, data);
+        this->send_({{"t", "received"}, {"id", this->_upload}, {"offset", this->_offset}});
+    } catch (const utils::exception::IException& e) {
+        this->_upload.clear();
+        this->send_({{"t", "error"}, {"message", e.info()}, {"request", "upload"}});
+    }
+}
+
+void xmesh::compute::Session::hello_(const x::app::Value& message)
+{
+    const std::string device = message.value("device", "");
+    const std::optional<std::string> refusal = this->_services.auth.refusal(this->_address, device);
+    const std::optional<x::security::Bytes> nonce = x::security::from_hex(message.value("nonce", ""));
+
+    if (refusal) return this->fail_(*refusal);
+    if (!nonce || nonce->empty()) return this->fail_("malformed message");
+
+    this->_attempt = x::security::AuthAttempt{x::security::HostAuth::nonce(), *nonce, device, this->_address};
+    this->_device = this->_services.registry.find(device).value_or(x::security::Device{});
+    this->_device.name = message.value("name", "").substr(0, 64);
+    this->_device.kind = message.value("kind", "").substr(0, 8);
+    this->_device.os = message.value("os", "").substr(0, 32);
+    this->_device.address = this->_address;
+
+    x::app::Value challenge = this->_services.auth.challenge(*this->_attempt, xmesh::compute::PROTOCOL);
+
+    challenge["host"] = this->_services.host;
+    this->send_(challenge);
+}
+
+void xmesh::compute::Session::auth_(const x::app::Value& message)
+{
+    const x::security::AuthDecision decision = this->_services.auth.verify(*this->_attempt, message);
+
+    if (!decision.accepted) return this->fail_(decision.reason);
+    if (this->_services.auth.needsApproval(decision)) {
+        this->_pending = decision;
+        this->send_({{"t", "wait"}, {"message", "accept this device on the compute machine"}});
+        this->_channel.ask(this->_device);
+        return;
+    }
+    this->welcome_(decision);
+}
+
+void xmesh::compute::Session::decide(const bool accepted)
+{
+    if (!this->_pending) return;
+
+    const x::security::AuthDecision decision = *this->_pending;
+
+    this->_pending.reset();
+    if (!accepted) return this->fail_("refused on the compute machine");
+    try {
+        this->welcome_(decision);
+    } catch (const utils::exception::IException& e) {
+        this->fail_(e.info());
+    }
+}
+
+void xmesh::compute::Session::welcome_(const x::security::AuthDecision& decision)
+{
+    const x::app::Value admitted = this->_services.auth.admit(decision, this->_device);
+    x::app::Value welcome = {
+        {"t", "welcome"},
+        {"v", xmesh::compute::PROTOCOL},
+        {"proof", decision.proof},
+        {"host", this->_services.host},
+        {"token", this->_services.tokens.issue(this->_device.id)},
+    };
+
+    if (!admitted.is_null()) welcome["device"] = admitted;
+    this->_ready = true;
+    this->send_(welcome);
+}
+
+void xmesh::compute::Session::command_(const std::string& type, const x::app::Value& message)
+{
+    const std::string id = message.value("id", "");
+
+    if (type == "upload") {
+        const xmesh::compute::Upload upload = this->_services.uploads.begin(this->_device.id, message.value("name", ""),
+            message.value("size", std::uint64_t{0}), message.value("sha256", ""));
+
+        this->_upload = upload.id;
+        this->_offset = upload.received;
+        this->send_({{"t", "upload"}, {"id", upload.id}, {"offset", upload.received}, {"chunk", xmesh::compute::CHUNK}});
+    } else if (type == "submit") {
+        const xmesh::compute::QueuedJob job = xmesh::compute::submit_upload(this->_services.uploads, this->_services.queue,
+            id, this->_device.id);
+
+        this->_upload.clear();
+        this->send_({{"t", "submitted"}, {"job", xmesh::compute::job_json(job)}});
+    } else if (type == "jobs") {
+        x::app::Value jobs = x::app::Value::array();
+
+        for (const xmesh::compute::QueuedJob& job: this->_services.queue.jobs(this->_device.id))
+            jobs.push_back(xmesh::compute::job_json(job));
+        this->send_({{"t", "jobs"}, {"jobs", jobs}});
+    } else if (type == "cancel") {
+        this->_services.queue.cancel(id, this->_device.id);
+    } else if (type == "remove") {
+        this->_services.queue.remove(id, this->_device.id);
+        this->send_({{"t", "removed"}, {"id", id}});
+    } else if (type == "download") {
+        this->download_(id, message.value("offset", std::uint64_t{0}), message.value("log", false));
+    } else {
+        refuse(utils::exception::InternalCode::InvalidArgument, "unknown request");
+    }
+}
+
+void xmesh::compute::Session::download_(const std::string& id, const std::uint64_t offset, const bool log)
+{
+    const std::filesystem::path file = log ? this->_services.queue.buildLog(id, this->_device.id)
+        : this->_services.queue.result(id, this->_device.id);
+    const std::uint64_t size = std::filesystem::file_size(file);
+    std::ifstream stream(file, std::ios::binary);
+
+    if (offset > size) refuse(utils::exception::InternalCode::InvalidArgument, "offset past the end of the file");
+
+    std::string data(static_cast<std::size_t>(std::min<std::uint64_t>(size - offset, xmesh::compute::CHUNK)), '\0');
+
+    stream.seekg(static_cast<std::streamoff>(offset));
+    stream.read(data.data(), static_cast<std::streamsize>(data.size()));
+    if (!stream) refuse(utils::exception::InternalCode::Read, "file not readable");
+    this->send_({{"t", "chunk"}, {"id", id}, {"offset", offset}, {"size", size}});
+    this->_channel.binary(data);
+}
+
+void xmesh::compute::Session::push(const xmesh::compute::QueuedJob& job)
+{
+    if (this->_ready && job.owner == this->_device.id) this->send_({{"t", "job"}, {"job", xmesh::compute::job_json(job)}});
+}

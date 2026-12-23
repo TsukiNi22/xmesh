@@ -1,0 +1,26 @@
+# Manual tests
+
+What no unit test covers. None was done yet.
+
+## Engines
+- Run [the spike](SPIKE.md) on real photos, then `xmesh build` with each engine installed
+- Interrupt a build with Ctrl+C, run it again: it goes on
+
+## Interfaces
+- `xmesh` menu and `xmesh view <name>` (Qt window, then `--web`): import, build, measure, export
+- Open the four exports in a viewer: size in metres, upright
+
+## Compute link
+- `xmesh serve` on one machine, `xmesh send` from another: pairing, upload, progress, model and log
+- Cut the network during the upload, send again: it resumes
+- Stop `serve` during a job, start it again: the job goes on
+- `serve --confirm`: a new device is asked; `devices revoke <id>` closes its access
+- Web page of the node in a browser: pair, send a `.xcap`, show and download the model
+
+## Android
+- Build the APK with `build_apk.sh android/app.conf`, run `android/check.sh`
+- Scan an object, then a room: coverage and blur guide, indicator visible while capturing
+- Leave with the back gesture: keep, delete or continue
+- Deny the camera permission
+- Pair by QR code, send the capture, cut the Wi-Fi during the upload, send again
+- Save a model to the downloads of the phone

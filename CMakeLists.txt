@@ -3,7 +3,7 @@ set(TARGET xmesh)
 if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED CMAKE_CXX_COMPILER)
     set(CMAKE_CXX_COMPILER clang++) # A toolchain (ex: cmake/toolchain/mingw-w64.cmake) or -DCMAKE_CXX_COMPILER wins
 endif()
-project(${TARGET} VERSION 0.1.0 LANGUAGES CXX)
+project(${TARGET} VERSION 0.2.0 LANGUAGES CXX)
 
 # =========================
 # Options
@@ -28,7 +28,7 @@ add_compile_definitions(XMESH_VERSION="${PROJECT_VERSION}")
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED) # Check utils dependencies existance
 find_package(Threads REQUIRED)
-find_package(libx 0.6 CONFIG REQUIRED COMPONENTS app design net web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
+find_package(libx 0.6 CONFIG REQUIRED COMPONENTS app design security net web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
 
 set(XMESH_WITH_GUI OFF)
 if(XMESH_GUI)
@@ -79,6 +79,7 @@ set(SRC
     ## App
     src/xmesh/app/commands.cpp
     src/xmesh/app/doctor.cpp
+    src/xmesh/app/link.cpp
 
     ## Ui
     src/xmesh/ui/Interrupt.cpp
@@ -86,6 +87,7 @@ set(SRC
     ## Ui (sub-part: tty)
     src/xmesh/ui/tty/progress.cpp
     src/xmesh/ui/tty/menu.cpp
+    src/xmesh/ui/tty/node.cpp
 
     ## Ui (sub-part: web)
     src/xmesh/ui/web/web.cpp
@@ -132,6 +134,16 @@ set(SRC_SHARED
     src/xmesh/core/project/Project.cpp
     src/xmesh/core/project/build.cpp
     src/xmesh/core/project/summary.cpp
+
+    ## Core (sub-part: compute, the link between a phone, a machine and the one that computes)
+    src/xmesh/core/compute/Tokens.cpp
+    src/xmesh/core/compute/UploadStore.cpp
+    src/xmesh/core/compute/JobQueue.cpp
+    src/xmesh/core/compute/runner.cpp
+    src/xmesh/core/compute/Session.cpp
+    src/xmesh/core/compute/HttpApi.cpp
+    src/xmesh/core/compute/Node.cpp
+    src/xmesh/core/compute/Client.cpp
 
     ## Ui (sub-part: parts without a window nor a server, tested)
     src/xmesh/ui/web/Api.cpp
@@ -209,6 +221,8 @@ target_link_libraries(${TARGET}_lib PUBLIC
     x::app
     x::design
     x::net
+    x::security
+    x::web
     Threads::Threads
 )
 if(XMESH_WITH_OPENCV)

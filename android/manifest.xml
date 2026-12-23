@@ -1,0 +1,11 @@
+        <!-- A second icon: scanning needs no computer -->
+        <activity
+            android:name="io.github.tsukini22.xmesh.CaptureActivity"
+            android:label="xmesh capture"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>

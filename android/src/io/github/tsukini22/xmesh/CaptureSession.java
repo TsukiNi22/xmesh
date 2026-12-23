@@ -1,0 +1,65 @@
+// The capture under way: its folder of photos, kept until it is saved or discarded
+package io.github.tsukini22.xmesh;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+final class CaptureSession {
+	static final int MAX_PHOTOS = 600;
+
+	private final CaptureStore _store;
+	private final String _name;
+	private final File _folder;
+	private int _count;
+
+	// A folder left by a stopped application is taken back, not lost
+	CaptureSession(CaptureStore store) {
+		this._store = store;
+
+		String left = store.unfinished();
+
+		this._name = left != null ? left : "scan-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+		this._folder = store.folder(this._name);
+
+		File[] photos = new File(this._folder, "images").listFiles();
+
+		if (photos != null)
+			for (File photo: photos) this._count = Math.max(this._count, number(photo.getName()));
+	}
+
+	private static int number(String name) {
+		return name.matches("\\d{4}\\.jpg") ? Integer.parseInt(name.substring(0, 4)) : 0;
+	}
+
+	int count() {return this._count;}
+
+	// The number of the next photo, taken at once: two writes never share one
+	int reserve() {return ++this._count;}
+
+	void write(int number, byte[] jpeg) throws IOException {
+		File images = new File(this._folder, "images");
+
+		if (!images.isDirectory() && !images.mkdirs()) throw new IOException("folder not made");
+		try (FileOutputStream out = new FileOutputStream(new File(images, String.format(Locale.ROOT, "%04d.jpg", number)))) {
+			out.write(jpeg);
+		}
+	}
+
+	// Saved as one .xcap, the folder removed once the archive is whole
+	String save(String mode, String device, String camera) throws IOException {
+		String created = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date());
+		File archive = this._store.archive(this._name);
+
+		XcapWriter.write(new File(this._folder, "manifest.toml"), XcapWriter.manifest(mode, this._name, device, created));
+		XcapWriter.write(new File(this._folder, "camera.json"), camera);
+		XcapWriter.pack(this._folder, archive);
+		CaptureStore.delete(this._folder);
+		return archive.getName();
+	}
+
+	void discard() {CaptureStore.delete(this._folder);}
+}

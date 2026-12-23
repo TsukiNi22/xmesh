@@ -61,6 +61,14 @@ set(SRC
     core/project/Project.cpp
     core/project/build.cpp
 
+    ## Core (sub-part: compute)
+    core/compute/Tokens.cpp
+    core/compute/UploadStore.cpp
+    core/compute/JobQueue.cpp
+    core/compute/Session.cpp
+    core/compute/HttpApi.cpp
+    core/compute/Client.cpp
+
     ## Ui
     ui/web/Api.cpp
     ui/gui/Orbit.cpp

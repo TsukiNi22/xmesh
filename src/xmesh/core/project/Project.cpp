@@ -33,7 +33,7 @@ File Description:
     throw utils::exception::ErrorException(code, why);
 }
 
-static std::string now(void)
+_nodiscard std::string xmesh::project::timestamp(void)
 {
     const std::tm time = x::app::local_time(std::time(nullptr));
     char text[24] = {};
@@ -160,13 +160,48 @@ _nodiscard xmesh::project::Project xmesh::project::create_project(const std::fil
     capture.folder = folder / "capture";
     capture.mode = mode;
     capture.name = name;
-    capture.created = now();
+    capture.created = xmesh::project::timestamp();
     xmesh::capture::save_capture(capture);
 
     x::app::Document document(folder / "project.json");
     document.set("format", 1);
     document.set("created", capture.created);
     document.save();
+    return xmesh::project::Project(folder);
+}
+
+_nodiscard std::string xmesh::project::free_name(const std::filesystem::path& root, const std::string& wanted)
+{
+    const std::string base = xmesh::project::valid_name(wanted) ? wanted.substr(0, 56) : "scan";
+    std::string name = base;
+
+    for (std::size_t i = 2; std::filesystem::exists(root / name); ++i)
+        name = base + "-" + std::to_string(i);
+    return name;
+}
+
+_nodiscard xmesh::project::Project xmesh::project::import_project(const std::filesystem::path& root, const std::string& name,
+    const std::filesystem::path& archive)
+{
+    const std::filesystem::path folder = root / name;
+
+    if (!xmesh::project::valid_name(name))
+        refuse(utils::exception::InternalCode::InvalidArgument, "project name: letters, digits, '-', '_' and '.', not " + name);
+    if (std::filesystem::exists(folder)) refuse(utils::exception::InternalCode::InvalidArgument, "the project exists: " + name);
+    (void)std::filesystem::create_directories(folder);
+    try {
+        const xmesh::capture::Capture capture = xmesh::capture::unpack_capture(archive, folder / "capture");
+        x::app::Document document(folder / "project.json");
+
+        document.set("format", 1);
+        document.set("created", capture.created.empty() ? xmesh::project::timestamp() : capture.created);
+        document.save();
+    } catch (...) {
+        std::error_code ignored;
+
+        (void)std::filesystem::remove_all(folder, ignored); // nothing half imported stays
+        throw;
+    }
     return xmesh::project::Project(folder);
 }
 

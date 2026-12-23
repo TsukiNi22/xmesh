@@ -1,0 +1,124 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file HttpApi.cpp
+
+File Description:
+##  Unit tests of the HttpApi
+\**************************************************************/
+
+#define _Exception
+#include <utils/utils.hpp>
+#include "x/security/pairing/PairingCode.hpp"
+#include "xmesh/core/compute/protocol.hpp"
+#include "xmesh/core/compute/HttpApi.hpp"
+#include "tools/TempDir.hpp"
+#include <gtest/gtest.h>
+#include <chrono>
+#include <string>
+
+/* ------------------------------ Fixture ----------------------------- */
+class HttpApiTest: public ::testing::Test {
+    protected:
+        tests::tools::TempDir _folder;
+        x::security::PairingCode _code{9, std::chrono::seconds(300), x::security::Argon2Cost{1024, 1, 1}};
+        x::security::DeviceRegistry _registry{_folder / "devices"};
+        x::security::HostAuth _auth{xmesh::compute::APP, _code, _registry, x::security::Bytes(32, 'f')};
+        xmesh::compute::UploadStore _uploads{_folder / "uploads"};
+        xmesh::compute::Tokens _tokens;
+        xmesh::compute::JobQueue _queue{_folder / "queue", [this](xmesh::compute::QueuedJob&, const std::filesystem::path&,
+            const xmesh::compute::Progress&, const std::stop_token&) {
+            const std::filesystem::path model = this->_folder / "model.tmp";
+
+            tests::tools::put(model, "model");
+            return model;
+        }};
+        xmesh::compute::HttpApi _api{xmesh::compute::Services{_auth, _registry, _uploads, _queue, _tokens, "node"}};
+        std::string _token;
+
+        void SetUp(void) override
+        {
+            x::security::Device device;
+
+            device.id = "phone";
+            this->_registry.upsert(device);
+            this->_token = this->_tokens.issue("phone");
+        };
+
+        x::net::Response call_(const std::string& method, const std::string& path, const std::string& body = "",
+            const std::string& query = "")
+        {
+            x::net::Request request;
+
+            request.method = method;
+            request.path = path;
+            request.query = query;
+            request.body = body;
+            if (!this->_token.empty()) request.headers["authorization"] = "Bearer " + this->_token;
+            return this->_api.handle(request);
+        };
+
+        // The "id" of the upload made of `data`
+        std::string upload_(const std::string& data)
+        {
+            const x::net::Response begun = this->call_("POST", "/api/upload",
+                x::app::Value{{"name", "cup"}, {"size", data.size()}}.dump());
+            const std::string id = x::app::Value::parse(begun.body).value("id", "");
+
+            (void)this->call_("POST", "/api/upload/" + id, data, "offset=0");
+            return id;
+        };
+};
+
+/* ------------------------------ HttpApi ----------------------------- */
+TEST_F(HttpApiTest, TokenNeeded) {
+    this->_token.clear();
+    EXPECT_EQ(this->call_("GET", "/api/jobs").status, 401);
+    this->_token = "wrong";
+    EXPECT_EQ(this->call_("GET", "/api/jobs").status, 401);
+}
+
+TEST_F(HttpApiTest, BannedDevice) {
+    this->_registry.ban("phone", "test");
+    EXPECT_EQ(this->call_("GET", "/api/jobs").status, 401);
+}
+
+TEST_F(HttpApiTest, UploadBuildAndResult) {
+    const std::string upload = this->upload_("abcdef");
+    const x::net::Response finished = this->call_("POST", "/api/finish/" + upload);
+
+    ASSERT_EQ(finished.status, 200);
+
+    const std::string job = x::app::Value::parse(finished.body)["job"].value("id", "");
+
+    EXPECT_EQ(this->call_("GET", "/api/result/" + job).status, 400);
+    EXPECT_TRUE(this->_queue.step());
+
+    const x::net::Response result = this->call_("GET", "/api/result/" + job);
+
+    EXPECT_EQ(result.status, 200);
+    EXPECT_EQ(result.type, "model/gltf-binary");
+    EXPECT_EQ(result.body, "model");
+    EXPECT_EQ(x::app::Value::parse(this->call_("GET", "/api/jobs").body)["jobs"].size(), 1U);
+}
+
+TEST_F(HttpApiTest, Refusals) {
+    EXPECT_EQ(this->call_("GET", "/api/none").status, 404);
+    EXPECT_EQ(this->call_("POST", "/api/jobs").status, 404);
+    EXPECT_EQ(this->call_("POST", "/api/upload", "not json").status, 400);
+    EXPECT_EQ(this->call_("POST", "/api/upload", R"({"name":"cup","size":0})").status, 400);
+    EXPECT_EQ(this->call_("POST", "/api/upload/abcd", "data").status, 400);
+    EXPECT_EQ(this->call_("POST", "/api/finish/abcd").status, 400);
+    EXPECT_EQ(this->call_("POST", "/api/cancel/abcd").status, 400);
+    EXPECT_EQ(this->call_("GET", "/api/log/abcd").status, 400);
+}

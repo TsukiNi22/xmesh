@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>xmesh - compute</title>
+    <link rel="stylesheet" href="/x/x.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="app">
+        <header class="topbar">
+            <span class="brand">xmesh</span>
+            <span class="muted" id="host"></span>
+            <span class="spacer"></span>
+            <div class="row" id="switches"></div>
+        </header>
+        <main class="main">
+            <div class="page stack">
+                <section class="stack" id="pair"></section>
+                <p class="muted" id="status" role="status"></p>
+                <div class="stack" id="work" hidden>
+                    <section class="card" id="phone" hidden>
+                        <div class="card-head"><h2 data-i18n="phone">This phone</h2></div>
+                        <div class="card-body stack">
+                            <div class="row"><button type="button" class="btn primary" id="scan" data-i18n="phone.scan">Scan</button></div>
+                            <ul class="plain" id="captures"></ul>
+                        </div>
+                    </section>
+                    <section class="card">
+                        <div class="card-head"><h2 data-i18n="send">Send a capture file</h2></div>
+                        <div class="card-body stack">
+                            <label class="field"><span data-i18n="file">Capture file (.xcap)</span><input class="input" type="file" id="file" accept=".xcap"></label>
+                            <div class="row"><button type="button" class="btn" id="upload" data-i18n="upload">Send</button></div>
+                        </div>
+                    </section>
+                    <section class="card">
+                        <div class="card-head"><h2 data-i18n="jobs">Models</h2></div>
+                        <div class="card-body stack">
+                            <ul class="plain" id="jobs"></ul>
+                        </div>
+                    </section>
+                    <section class="stack" id="model" hidden>
+                        <div class="viewer">
+                            <canvas id="scene" tabindex="0" data-i18n-label="view.label"></canvas>
+                            <canvas id="marks" aria-hidden="true"></canvas>
+                            <button type="button" class="btn" id="fit" data-i18n="view.fit">Fit</button>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="/x/x.js"></script>
+    <script src="/js/glb.js"></script>
+    <script src="/js/view.js"></script>
+    <script src="/js/link.js"></script>
+</body>
+</html>

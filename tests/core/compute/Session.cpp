@@ -1,0 +1,215 @@
+/**************************************************************\
+
+ ██╗  ██╗ █████╗ ██████╗ ████████╗ █████╗ ███╗   ██╗██╗ █████╗
+ ╚██╗██╔╝██╔══██╗██╔══██╗╚══██╔══╝██╔══██╗████╗  ██║██║██╔══██╗
+  ╚███╔╝ ███████║██████╔╝   ██║   ███████║██╔██╗ ██║██║███████║
+  ██╔██╗ ██╔══██║██╔══██╗   ██║   ██╔══██║██║╚██╗██║██║██╔══██║
+ ██╔╝ ██╗██║  ██║██║  ██║   ██║   ██║  ██║██║ ╚████║██║██║  ██║
+ ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝
+
+Edition:
+##  @date 23/12/2026 by @author Tsukini
+
+File Name:
+##  @file Session.cpp
+
+File Description:
+##  Unit tests of the Session: pairing, upload, jobs and download, without transport
+\**************************************************************/
+
+#define _Exception
+#include <utils/utils.hpp>
+#include "x/security/pairing/PairingCode.hpp"
+#include "xmesh/core/compute/protocol.hpp"
+#include "xmesh/core/compute/Session.hpp"
+#include "x/security/crypto/bytes.hpp"
+#include "tools/TempDir.hpp"
+#include <gtest/gtest.h>
+#include <optional>
+#include <chrono>
+#include <string>
+#include <vector>
+
+/* ------------------------------ Fixture ----------------------------- */
+class SessionTest: public ::testing::Test {
+    protected:
+        tests::tools::TempDir _folder;
+        x::security::PairingCode _code{9, std::chrono::seconds(300), x::security::Argon2Cost{1024, 1, 1}};
+        x::security::DeviceRegistry _registry{_folder / "devices"};
+        x::security::HostAuth _auth{xmesh::compute::APP, _code, _registry, x::security::Bytes(32, 'f')};
+        xmesh::compute::UploadStore _uploads{_folder / "uploads"};
+        xmesh::compute::Tokens _tokens;
+        xmesh::compute::JobQueue _queue{_folder / "queue", [this](xmesh::compute::QueuedJob&, const std::filesystem::path&,
+            const xmesh::compute::Progress&, const std::stop_token&) {
+            const std::filesystem::path model = this->_folder / "model.tmp";
+
+            tests::tools::put(model, "model");
+            return model;
+        }};
+        std::vector<x::app::Value> _sent;
+        std::string _binary;
+        bool _closed = false;
+        bool _asked = false;
+        xmesh::compute::Session _session{
+            {_auth, _registry, _uploads, _queue, _tokens, "node"},
+            {
+                [this](const std::string& text) {this->_sent.push_back(x::app::Value::parse(text));},
+                [this](const std::string& data) {this->_binary += data;},
+                [this] {this->_closed = true;},
+                [this](const x::security::Device&) {this->_asked = true;},
+            },
+            "192.0.2.1",
+        };
+
+        void SetUp(void) override
+        {
+            x::security::HostPolicy policy;
+
+            policy.approval = x::security::Approval::Never;
+            this->_auth.configure(policy);
+        };
+
+        void say_(const x::app::Value& message) {this->_session.onText(message.dump());};
+
+        // The last message of the node
+        x::app::Value last_(void) const {return this->_sent.empty() ? x::app::Value::object() : this->_sent.back();};
+
+        void hello_(void)
+        {
+            this->say_({{"t", "hello"}, {"device", ""}, {"name", "Phone"}, {"kind", "apk"}, {"os", "Android"},
+                {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}});
+        };
+
+        void auth_(const std::string& code) {this->say_({{"t", "auth"}, {"method", "code"}, {"code", code}, {"remember", false}});};
+
+        void pair_(void)
+        {
+            this->hello_();
+            this->auth_(this->_code.display());
+        };
+};
+
+/* ------------------------------ Session ----------------------------- */
+TEST_F(SessionTest, NothingBeforeTheAuthentication) {
+    this->say_({{"t", "jobs"}});
+    EXPECT_EQ(this->last_().value("t", ""), "error");
+    EXPECT_TRUE(this->_closed);
+    EXPECT_FALSE(this->_session.ready());
+}
+
+TEST_F(SessionTest, NoBinaryBeforeTheAuthentication) {
+    this->_session.onBinary("data");
+    EXPECT_TRUE(this->_closed);
+}
+
+TEST_F(SessionTest, MalformedMessage) {
+    this->_session.onText("not json");
+    EXPECT_EQ(this->last_().value("message", ""), "malformed message");
+    EXPECT_TRUE(this->_closed);
+}
+
+TEST_F(SessionTest, PairedWithTheCode) {
+    this->hello_();
+    EXPECT_EQ(this->last_().value("host", ""), "node");
+    this->auth_(this->_code.display());
+    EXPECT_EQ(this->last_().value("t", ""), "welcome");
+    EXPECT_TRUE(this->_session.ready());
+    EXPECT_FALSE(this->_closed);
+
+    const x::app::Value welcome = this->last_();
+
+    ASSERT_TRUE(welcome.contains("device"));
+    EXPECT_EQ(this->_tokens.device(welcome.value("token", "")), welcome["device"].value("id", ""));
+}
+
+TEST_F(SessionTest, WrongCode) {
+    this->hello_();
+    this->auth_("000-000-000");
+    EXPECT_EQ(this->last_().value("t", ""), "error");
+    EXPECT_TRUE(this->_closed);
+    EXPECT_FALSE(this->_session.ready());
+}
+
+TEST_F(SessionTest, AcceptedOnTheNode) {
+    this->_auth.configure({});
+    this->pair_();
+    EXPECT_EQ(this->last_().value("t", ""), "wait");
+    EXPECT_TRUE(this->_asked);
+    EXPECT_FALSE(this->_session.ready());
+    this->_session.decide(true);
+    EXPECT_EQ(this->last_().value("t", ""), "welcome");
+    EXPECT_TRUE(this->_session.ready());
+}
+
+TEST_F(SessionTest, RefusedOnTheNode) {
+    this->_auth.configure({});
+    this->pair_();
+    this->_session.decide(false);
+    EXPECT_TRUE(this->_closed);
+    EXPECT_FALSE(this->_session.ready());
+    EXPECT_TRUE(this->_registry.devices().empty());
+}
+
+TEST_F(SessionTest, UploadBuildAndDownload) {
+    this->pair_();
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 6}});
+
+    const std::string upload = this->last_().value("id", "");
+
+    EXPECT_EQ(this->last_().value("offset", 99), 0);
+    this->_session.onBinary("abc");
+    EXPECT_EQ(this->last_().value("offset", 0), 3);
+    this->_session.onBinary("def");
+    this->say_({{"t", "submit"}, {"id", upload}});
+    ASSERT_EQ(this->last_().value("t", ""), "submitted");
+
+    const std::string job = this->last_()["job"].value("id", "");
+
+    this->say_({{"t", "download"}, {"id", job}});
+    EXPECT_EQ(this->last_().value("request", ""), "download");
+    EXPECT_FALSE(this->_closed);
+    EXPECT_TRUE(this->_queue.step());
+    this->say_({{"t", "jobs"}});
+    EXPECT_EQ(this->last_()["jobs"][0].value("state", ""), "done");
+    this->say_({{"t", "download"}, {"id", job}});
+    EXPECT_EQ(this->last_().value("size", 0), 5);
+    EXPECT_EQ(this->_binary, "model");
+    this->say_({{"t", "download"}, {"id", job}, {"offset", 100}});
+    EXPECT_EQ(this->last_().value("t", ""), "error");
+    this->say_({{"t", "remove"}, {"id", job}});
+    EXPECT_EQ(this->last_().value("t", ""), "removed");
+    EXPECT_TRUE(this->_queue.jobs().empty());
+}
+
+TEST_F(SessionTest, RefusedRequestKeepsTheLink) {
+    this->pair_();
+    this->say_({{"t", "nope"}});
+    EXPECT_EQ(this->last_().value("request", ""), "nope");
+    this->_session.onBinary("data");
+    EXPECT_EQ(this->last_().value("request", ""), "upload");
+    EXPECT_FALSE(this->_closed);
+}
+
+TEST_F(SessionTest, RevokedDevice) {
+    this->pair_();
+    ASSERT_TRUE(this->last_().contains("device"));
+    this->_registry.ban(this->last_()["device"].value("id", ""), "test");
+    this->say_({{"t", "jobs"}});
+    EXPECT_EQ(this->last_().value("message", ""), "this device was revoked");
+    EXPECT_TRUE(this->_closed);
+}
+
+TEST_F(SessionTest, PushedJobsOfThisDeviceOnly) {
+    this->pair_();
+
+    const std::string device = this->_tokens.device(this->last_().value("token", "")).value_or("");
+    const std::size_t sent = this->_sent.size();
+    xmesh::compute::QueuedJob job;
+
+    job.owner = "another";
+    this->_session.push(job);
+    EXPECT_EQ(this->_sent.size(), sent);
+    job.owner = device;
+    this->_session.push(job);
+    EXPECT_EQ(this->last_().value("t", ""), "job");
+}

@@ -33,6 +33,7 @@ File Description:
 #include "xmesh/ui/gui/gui.hpp"
 #include "xmesh/ui/web/web.hpp"
 #include "xmesh/app/parse.hpp"
+#include "xmesh/app/link.hpp"
 #include <algorithm>
 #include <charconv>
 #include <iostream>
@@ -80,11 +81,21 @@ static int command_new(const xmesh::app::Options& options, const xmesh::project:
 
 static int command_import(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
-    const std::string usage = "import <name> <photo|video|folder>...";
+    const std::string usage = "import <name> <photo|video|folder>... | <name> <file.xcap>";
     std::vector<std::filesystem::path> sources;
     xmesh::capture::VideoOptions video;
 
-    (void)target(options, 1, usage);
+    // A capture file is a whole project of its own, never mixed with other photos
+    if (std::filesystem::path(target(options, 1, usage)).extension() == ".xcap") {
+        if (options.targets.size() != 2) throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "usage: xmesh " + usage);
+
+        const xmesh::project::Project imported = xmesh::project::import_project(context.root(), options.targets[0], options.targets[1]);
+        const std::size_t taken = xmesh::capture::list_images(imported.capture()).size();
+
+        std::cout << taken << " photos in " << imported.name() << std::endl;
+        advise_photos(taken);
+        return OK;
+    }
     for (std::size_t i = 1; i < options.targets.size(); ++i)
         sources.emplace_back(options.targets[i]);
     video.ffmpeg = context.ffmpeg();
@@ -161,9 +172,17 @@ static int command_scale(const xmesh::app::Options& options, const xmesh::projec
 
 static int command_export(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
-    const std::string usage = "export <name> <file.glb|.obj|.ply|.stl> [--unit m|cm|mm] [--force]";
+    const std::string usage = "export <name> <file.glb|.obj|.ply|.stl|.xcap> [--unit m|cm|mm] [--force]";
     const std::filesystem::path file = target(options, 1, usage);
     const xmesh::project::Project project = opened(options, context, usage);
+
+    // The capture itself, to carry it to another machine
+    if (file.extension() == ".xcap") {
+        xmesh::capture::pack_capture(project.capture(), file, options.force);
+        std::cout << file.string() << std::endl;
+        return OK;
+    }
+
     const std::string asked = options.unit.empty() ? context.settings.unit : options.unit;
     std::optional<xmesh::io::Unit> unit;
 
@@ -267,5 +286,9 @@ _nodiscard int xmesh::app::execute(const xmesh::app::Options& options, xmesh::pr
     if (command == "show") return command_show(options, context);
     if (command == "delete") return command_delete(options, context);
     if (command == "marker") return command_marker(options);
+    if (command == "serve") return xmesh::app::command_serve(options, context);
+    if (command == "send") return xmesh::app::command_send(options, context);
+    if (command == "jobs") return xmesh::app::command_jobs(options, context);
+    if (command == "devices") return xmesh::app::command_devices(options, context);
     return open_interface(options, context);
 }

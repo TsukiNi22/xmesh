@@ -28,6 +28,7 @@ _nodiscard const std::vector<std::string>& xmesh::app::command_names(void)
 {
     static const std::vector<std::string> names = {
         "new", "import", "capture", "cameras", "build", "scale", "export", "list", "show", "delete", "marker", "view",
+        "serve", "send", "jobs", "devices",
     };
 
     return names;
@@ -51,6 +52,8 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
         {"reference", "object", "scale: card or a4, with --corners"},
         {"corners", "points", "scale: the 4 corners of the reference, 'x,y,z;...' in order around it"},
         {"device", "device", "capture: camera to use (default: the first one)"},
+        {"code", "code", "send, jobs: pairing code shown by the node"},
+        {"address", "ip", "serve: address listened on (default: every interface)"},
     };
 
     parser.setDefaultUsage();
@@ -59,10 +62,11 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setFlag("marker", {"", "", "marker", ""}, {{"mm", true, positive_hook}}, "scale, build: side of the printed markers of the scene");
     parser.setFlag("interval", {"", "", "interval", ""}, {{"seconds", true, positive_hook}}, "capture: time between two photos (default: 1)");
     parser.setFlag("count", {"", "", "count", ""}, {{"photos", true, utils::arguments::defaultSizetParsingHook}}, "capture: photos to take (default: 40)");
-    parser.setFlag("port", {"p", "", "port", "XMESH_PORT"}, {{"port", true, utils::arguments::defaultInt32ParsingHook}}, "view: port of the web viewer (default: a free one)");
+    parser.setFlag("port", {"p", "", "port", "XMESH_PORT"}, {{"port", true, utils::arguments::defaultInt32ParsingHook}}, "view: port of the web viewer (default: a free one), serve: port of the node");
     parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
-    parser.setFlag("force", {"f", "", "force", ""}, {}, "export: replace the files that exist");
+    parser.setFlag("force", {"f", "", "force", ""}, {}, "export, send, jobs: replace the files that exist");
     parser.setFlag("yes", {"y", "", "yes", ""}, {}, "delete: do not ask");
+    parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a device that is not trusted also needs a yes here");
     x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Web | x::app::CommonFlag::Json
         | x::app::CommonFlag::Doctor | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);
 }
@@ -120,6 +124,8 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "reference") options.reference = value;
         else if (id == "corners") options.corners = value;
         else if (id == "device") options.device = value;
+        else if (id == "code") options.code = value;
+        else if (id == "address") options.address = value;
         else if (id == "marker") options.marker = std::stod(value);
         else if (id == "interval") options.interval = std::stod(value);
         else if (id == "count") options.count = std::stoull(value);
@@ -127,6 +133,7 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "no-gpu") options.noGpu = true;
         else if (id == "force") options.force = true;
         else if (id == "yes") options.yes = true;
+        else if (id == "confirm") options.confirm = true;
     }
     if (options.port < 0 || options.port > 65535)
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "port: " + std::to_string(options.port));

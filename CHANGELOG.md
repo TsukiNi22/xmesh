@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## v0.2.0 - 2026-12-23
+### Added
+- Capture file `.xcap`: `xmesh import` reads it, `xmesh export` writes it
+- Compute link: `xmesh serve` on the machine that builds, `send`, `jobs` and `devices` on the others; pairing code, pinned certificate, trust list, resumed uploads, one job at a time, the queue kept on the disk
+- Web page of a node: send a capture file, follow the jobs, see and download the models
+- Android app: capture with a live guide (coverage, blur), object or place, visible capture indicator; sending to a node, resumed
+
 ## v0.1.0 - 2026-12-23
 ### Added
 - Projects: import of photos, a video or a folder; capture with a camera of the computer

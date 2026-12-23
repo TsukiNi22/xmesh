@@ -47,6 +47,9 @@ struct Options {
     std::string reference;
     std::string corners;
     std::string device;
+    /* serve, send, jobs */
+    std::string code; // pairing code of the node
+    std::string address; // the node listens on
     std::optional<double> marker; // millimetres
     double interval = 1.0; // seconds
     std::size_t count = 40;
@@ -54,6 +57,7 @@ struct Options {
     bool noGpu = false;
     bool force = false;
     bool yes = false;
+    bool confirm = false; // serve: an untrusted device needs a yes
 };
 
 //----------------------------------------------------------------//

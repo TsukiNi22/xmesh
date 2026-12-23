@@ -3,15 +3,16 @@
 Turns photos or a phone walk-through into a 3D file at real scale.
 
 > [!NOTE]
-> Early version: not released, the engines were never run by the author yet (see [the spike](docs/dev/SPIKE.md)).
+> Early version: not released, the engines and the Android app were never run by the author yet (see [the spike](docs/dev/SPIKE.md)).
 
 ## Features
-- **Sources:** photos, a video, a folder, or a camera of the computer
+- **Sources:** photos, a video, a folder, a camera of the computer or of an Android phone
+- **Compute link:** send a scan to a stronger machine, fetch the model and its log back
 - **Scale:** printed marker, reference object (card, A4) or measured distance
 - **Rebuild:** COLMAP with OpenMVS, COLMAP dense or AliceVision, resumed after an interruption
 - **Export:** GLB, OBJ, PLY, STL
 - **Interfaces:** command line, terminal, Qt window, web viewer
-- **Private:** everything stays on your machines, no telemetry
+- **Private:** everything stays on your machines, paired with a code, no telemetry
 
 ## Usage
 ```bash
@@ -22,6 +23,16 @@ xmesh scale cube --marker 40            # side of the printed markers, in mm
 xmesh export cube cube.stl
 xmesh view cube --web
 ```
+
+Build on another machine:
+
+```bash
+xmesh serve                             # on the machine that builds: shows its link and pairing code
+xmesh send cube node --code K7F-29Q-XM4 # on yours: upload, follow, fetch cube.glb and its log
+xmesh jobs node                         # later: list, get, cancel or remove the jobs
+```
+
+The Android app is built on the shell of [libx](https://github.com/TsukiNi22/libx) from [`android/app.conf`](android/app.conf).
 
 `xmesh --help` lists every command, `xmesh --doctor` checks the programs it needs: COLMAP, OpenMVS or AliceVision, FFmpeg.
 

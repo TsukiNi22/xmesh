@@ -7,3 +7,6 @@
 #segments { margin: 0; padding-left: var(--pad); }
 #segments:empty { display: none; }
 #download[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+ul.plain { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--gap-s); }
+ul.plain:empty { display: none; }
+ul.plain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-s); }

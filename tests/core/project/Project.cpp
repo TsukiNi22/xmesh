@@ -112,6 +112,42 @@ TEST_F(ProjectTest, Summary) {
     EXPECT_EQ(xmesh::project::summary_json(summary)["scale"]["source"], "distance");
 }
 
+TEST_F(ProjectTest, FreeName) {
+    EXPECT_EQ(xmesh::project::free_name(this->_root.path(), "cup"), "cup");
+    (void)this->create_();
+    EXPECT_EQ(xmesh::project::free_name(this->_root.path(), "cup"), "cup-2");
+    (void)this->create_("cup-2");
+    EXPECT_EQ(xmesh::project::free_name(this->_root.path(), "cup"), "cup-3");
+    EXPECT_EQ(xmesh::project::free_name(this->_root.path(), "../up"), "scan");
+}
+
+TEST_F(ProjectTest, ImportedFromACaptureFile) {
+    xmesh::capture::Capture capture;
+
+    capture.folder = this->_root / "source";
+    capture.mode = xmesh::capture::Mode::Object;
+    capture.name = "cup";
+    xmesh::capture::save_capture(capture);
+    tests::tools::put(capture.images() / "a.jpg", "a");
+    xmesh::capture::pack_capture(capture, this->_root / "cup.xcap");
+
+    const xmesh::project::Project project = xmesh::project::import_project(this->_root.path(), "cup", this->_root / "cup.xcap");
+
+    EXPECT_EQ(project.name(), "cup");
+    EXPECT_EQ(xmesh::capture::list_images(project.capture()).size(), 1U);
+    EXPECT_EQ(tests::tools::code_of([&] {(void)xmesh::project::import_project(this->_root.path(), "cup", this->_root / "cup.xcap");}),
+        utils::exception::InternalCode::InvalidArgument);
+    EXPECT_EQ(tests::tools::code_of([&] {(void)xmesh::project::import_project(this->_root.path(), "../up", this->_root / "cup.xcap");}),
+        utils::exception::InternalCode::InvalidArgument);
+}
+
+TEST_F(ProjectTest, DamagedCaptureLeavesNoProject) {
+    tests::tools::put(this->_root / "bad.xcap", "not a zip");
+    EXPECT_NE(tests::tools::code_of([&] {(void)xmesh::project::import_project(this->_root.path(), "bad", this->_root / "bad.xcap");}),
+        std::nullopt);
+    EXPECT_FALSE(std::filesystem::exists(this->_root / "bad"));
+}
+
 /* ------------------------------ Settings ---------------------------- */
 TEST(Settings, SavedThenLoaded) {
     const tests::tools::TempDir folder;
