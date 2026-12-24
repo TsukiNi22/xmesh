@@ -21,6 +21,7 @@ Turns photos or a phone walk-through into a 3D file at real scale.
  - [Packages](#packages)
  - [Quick Setup 1 (All)](#quick-setup---1-all)
  - [Quick Setup 2 (Limited)](#quick-setup---2-limited)
+ - [Windows](#windows)
  - [Usage](#usage)
  - [Unit tests](#unit-tests)
  - [Workflows/Release](#workflowsrelease)
@@ -114,6 +115,23 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash
 | -------- | ------ |
 | `--install` | installs after adding the repository |
 | `--no-sudo` | runs without `sudo`, as root |
+
+## Windows
+
+**Install:** download `xmesh-windows-x64.zip` from the [latest release](https://github.com/TsukiNi22/xmesh/releases/latest), check it against `SHA256SUMS` (`Get-FileHash`), unzip it and run `xmesh.exe` from that folder.
+
+> [!NOTE]
+> The program is not signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
+
+**Cross build from Linux:** MinGW-w64 toolchain, `mingw64-libx*` and the `mingw64-` packages of the [dependencies](#dependencies).
+
+```bash
+cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
+cmake --build build-win --parallel 4
+```
+
+**Limits on Windows:**
+- Built without OpenCV: no printed markers, no turntable masks.
 
 ## Usage
 ```bash
