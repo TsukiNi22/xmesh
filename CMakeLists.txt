@@ -165,11 +165,6 @@ set(SRC_SHARED
     src/xmesh/core/compute/Node.cpp
     src/xmesh/core/compute/Client.cpp
 
-    ## Ui (sub-part: parts without a window nor a server, tested)
-    src/xmesh/ui/web/Api.cpp
-    src/xmesh/ui/gui/Orbit.cpp
-    src/xmesh/ui/gui/texts.cpp
-
     ## Platform
     src/xmesh/platform/gpu.cpp
 )
@@ -212,7 +207,18 @@ else()
     list(APPEND SRC src/xmesh/ui/gui/none.cpp)
 endif()
 
-add_library(${TARGET}_lib STATIC ${SRC_SHARED})
+# Parts of the front-ends without a window nor a server, tested
+set(SRC_FRONT
+    ## Ui (sub-part: web)
+    src/xmesh/ui/web/Api.cpp
+
+    ## Ui (sub-part: gui)
+    src/xmesh/ui/gui/Orbit.cpp
+    src/xmesh/ui/gui/texts.cpp
+)
+
+add_library(${TARGET}_core STATIC ${SRC_SHARED})
+add_library(${TARGET}_front STATIC ${SRC_FRONT})
 add_executable(${TARGET} ${SRC})
 if(WIN32)
     enable_language(RC)
@@ -243,8 +249,8 @@ add_custom_target(release
 # =========================
 # Dependencies
 # =========================
-target_include_directories(${TARGET}_lib PUBLIC ${CMAKE_SOURCE_DIR}/include)
-target_link_libraries(${TARGET}_lib PUBLIC
+target_include_directories(${TARGET}_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(${TARGET}_core PUBLIC
     utils::utils
     x::app
     x::design
@@ -254,10 +260,11 @@ target_link_libraries(${TARGET}_lib PUBLIC
     Threads::Threads
 )
 if(XMESH_WITH_OPENCV)
-    target_include_directories(${TARGET}_lib SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
-    target_link_libraries(${TARGET}_lib PRIVATE ${OpenCV_LIBS})
+    target_include_directories(${TARGET}_core SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
+    target_link_libraries(${TARGET}_core PRIVATE ${OpenCV_LIBS})
 endif()
-target_link_libraries(${TARGET} PRIVATE ${TARGET}_lib)
+target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_core)
+target_link_libraries(${TARGET} PRIVATE ${TARGET}_front)
 if(XMESH_WITH_GUI)
     target_link_libraries(${TARGET} PRIVATE
         x::ui
@@ -275,7 +282,8 @@ endif()
 # =========================
 # Modes
 # =========================
-x_build_types(${TARGET}_lib)
+x_build_types(${TARGET}_core)
+x_build_types(${TARGET}_front)
 x_build_types(${TARGET})
 
 # =========================

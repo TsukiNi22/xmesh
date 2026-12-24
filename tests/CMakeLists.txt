@@ -97,9 +97,9 @@ add_executable(${TARGET} ${SRC})
 # Dependencies
 # =========================
 target_include_directories(${TARGET} PRIVATE .)
-target_link_libraries(${TARGET} PRIVATE ${PROJECT_NAME}_lib GTest::gtest GTest::gtest_main)
+target_link_libraries(${TARGET} PRIVATE ${PROJECT_NAME}_front GTest::gtest GTest::gtest_main)
 if(WIN32)
-    target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++ -static) # standalone .exe (no MinGW runtime dll)
+    target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++) # Qt stays in its dll
 endif()
 
 # =========================
