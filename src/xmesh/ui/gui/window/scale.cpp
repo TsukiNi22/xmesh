@@ -25,6 +25,7 @@ File Description:
 #include "x/ui/widgets/controls.hpp"
 #include "x/app/paths/files.hpp"
 #include <QFileDialog>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <format>
 
@@ -47,13 +48,25 @@ _cold QWidget* xmesh::ui::MainWindow::scalePanel_(void)
     const x::ui::Choices methods = {{"distance", this->tr_("scale.distance")},
         {"reference", this->tr_("scale.reference")}, {"marker", this->tr_("scale.marker")}};
 
-    body->addWidget(x::ui::make_segmented(methods, this->_method, [this](const QString& id) {
+    QWidget* choices = x::ui::make_segmented(methods, this->_method, [this](const QString& id) {
         this->_method = id;
         this->_measuring->setChecked(false);
         this->_points.clear();
         this->_methods->setCurrentIndex(id == "distance" ? 0 : id == "reference" ? 1 : 2);
         this->marks_();
-    }));
+    });
+
+    body->addWidget(choices);
+    // Without OpenCV no marker is read: the method is greyed, with the reason
+    if (!xmesh::vision::available()) {
+        QToolButton* marker = choices->findChild<QToolButton*>("marker");
+
+        if (marker != nullptr) {
+            marker->setEnabled(false);
+            marker->setToolTip(this->tr_("scale.marker.missing"));
+        }
+        body->addWidget(x::ui::make_label(this->tr_("scale.marker.missing"), x::ui::Role::Muted));
+    }
     this->_methods = new QStackedWidget();
 
     this->_methods->addWidget(method_page(this->tr_("scale.distance.hint"), page));
@@ -82,8 +95,6 @@ _cold QWidget* xmesh::ui::MainWindow::scalePanel_(void)
 
         QObject::connect(sheet, &QPushButton::clicked, this, [this]() {this->markerSheet_();});
         page->addWidget(sheet);
-    } else {
-        page->addWidget(x::ui::make_label(this->tr_("scale.marker.missing"), x::ui::Role::Muted));
     }
     page->addStretch();
 

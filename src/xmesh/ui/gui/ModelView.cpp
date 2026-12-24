@@ -190,9 +190,11 @@ void xmesh::ui::ModelView::paintGL(void)
 {
     const QColor background = x::ui::Theme::color(x::design::Color::Surface);
 
-    if (this->_dirty) this->upload_();
     this->glClearColor(background.redF(), background.greenF(), background.blueF(), 1.0F);
     this->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // Without OpenGL 3.3 (a virtual machine, no driver) the shaders are not linked: the view stays empty
+    if (!this->_program.isLinked()) return;
+    if (this->_dirty) this->upload_();
     if (!this->_mesh) return;
 
     const xmesh::ui::Matrix camera = this->_orbit.camera();

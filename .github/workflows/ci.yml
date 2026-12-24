@@ -29,8 +29,88 @@ jobs:
       mingw-dependencies: >-
         mingw64-libx mingw64-libx-db json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
 
-  packages:
+  # The setup and the zip of Windows, cross built: every dll computed, an unresolved one fails (scripts/bundle_windows.sh)
+  windows-setup:
     needs: [decide, tests]
+    if: needs.decide.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ghcr.io/tsukini22/mingw64-ci:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Checkout the installer of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.7.0
+          path: .libx
+
+      - name: Install the dependencies
+        run: >-
+          dnf install -y mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
+          mingw64-qt6-qtsvg mingw32-nsis zip
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: /github/home/.cache/ccache
+          key: ccache-mingw64-setup-${{ hashFiles('**/*.cpp', '**/*.hpp', '**/CMakeLists.txt') }}
+          restore-keys: |
+            ccache-mingw64-setup-
+
+      - name: Build xmesh.exe (MinGW-w64)
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
+          cmake --build build --target xmesh --parallel "$(nproc)"
+        timeout-minutes: 30
+
+      # install.ps1 of libx goes in the zip: the hub installs with it (xsuite.toml)
+      - name: Bundle the zip and the setup
+        run: bash scripts/bundle_windows.sh --no-build --installer .libx/ci/scripts/install.ps1
+
+      - name: Upload the setup and the zip
+        uses: actions/upload-artifact@v6
+        with:
+          name: compiled-packages-windows-files
+          path: |
+            dist/xmesh-windows-x64.zip
+            dist/xmesh-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  # Both on a real Windows: nothing is published (packages, release) unless they install, run and uninstall
+  smoke-windows:
+    needs: windows-setup
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Download the setup and the zip
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages-windows-files
+          path: dist
+
+      - name: Install, run, uninstall
+        shell: pwsh
+        run: >-
+          scripts/smoke_windows.ps1 -Setup "$PWD/dist/xmesh-windows-x64-setup.exe"
+          -Zip "$PWD/dist/xmesh-windows-x64.zip"
+        timeout-minutes: 10
+
+  packages:
+    needs: [decide, tests, smoke-windows]
     if: needs.decide.outputs.build == 'true'
     uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
     with:
@@ -41,8 +121,6 @@ jobs:
       mingw-packages: mingw64-xmesh
       mingw-dependencies: >-
         mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
-      # The zip the hub installs on Windows (xsuite.toml), with the installer of libx
-      windows-bundle: xmesh.exe build/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md .libx/ci/scripts/install.ps1
     secrets: inherit
 
   # ARCore is given to the libx Android shell by the AARS key of android/app.conf

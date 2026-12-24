@@ -26,6 +26,14 @@
         const ready = { distance: state.segments.length > 0, reference: state.points.length === 4, marker: Number($("side").value) > 0 };
 
         $("apply").disabled = !ready[state.method] || running() || (state.method !== "marker" && !state.current.built);
+
+        // A server built without OpenCV reads no marker: the method is greyed, with the reason
+        const marker = $("methods").querySelector('[data-choice="marker"]');
+        const missing = state.markers === false;
+
+        marker.disabled = missing;
+        marker.title = missing ? x.i18n.t("marker.missing") : "";
+        $("markerMissing").hidden = !missing;
         drawMarks();
     }
 

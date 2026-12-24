@@ -22,11 +22,14 @@ File Description:
 #include "xmesh/core/capture/import.hpp"
 #include "xmesh/core/capture/record.hpp"
 #include "xmesh/core/project/build.hpp"
+#include "xmesh/core/vision/vision.hpp"
 #include "xmesh/ui/gui/MainWindow.hpp"
 #include "xmesh/platform/camera.hpp"
 #include "x/ui/widgets/controls.hpp"
+#include <QStandardItemModel>
 #include <QInputDialog>
 #include <QFileDialog>
+#include <QComboBox>
 #include <QLineEdit>
 #include <array>
 
@@ -44,9 +47,23 @@ void xmesh::ui::MainWindow::create_(void)
         xmesh::capture::Mode::Import, xmesh::capture::Mode::Turntable};
     const QStringList labels = {this->tr_("mode.object"), this->tr_("mode.place"),
         this->tr_("mode.import"), this->tr_("mode.turntable")};
-    const QString mode = QInputDialog::getItem(this, this->tr_("project.new"), this->tr_("project.mode"), labels, 0, false, &accepted);
+    QInputDialog dialog(this);
 
-    if (!accepted) return;
+    dialog.setWindowTitle(this->tr_("project.new"));
+    dialog.setLabelText(this->tr_("project.mode"));
+    dialog.setComboBoxItems(labels);
+    dialog.setTextValue(labels.front());
+    // Without OpenCV no masks are cut: the turntable (the last mode) is greyed, with the reason
+    if (!xmesh::vision::available()) {
+        const QComboBox* combo = dialog.findChild<QComboBox*>();
+        const QStandardItemModel* items = combo == nullptr ? nullptr : qobject_cast<const QStandardItemModel*>(combo->model());
+
+        if (items != nullptr) items->item(static_cast<int>(labels.size()) - 1)->setEnabled(false);
+        dialog.setLabelText(this->tr_("project.mode") + "\n" + this->tr_("masks.missing"));
+    }
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    const QString mode = dialog.textValue();
 
     this->guard_([&]() {
         const xmesh::project::Project created = xmesh::project::create_project(this->_context.root(), name.toStdString(),

@@ -77,6 +77,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | `xmesh` | program, desktop entry, completions |
 | `mingw64-xmesh` | Windows program, MinGW sysroot |
 | `xmesh-windows-x64.zip` | Windows program with its DLLs |
+| `xmesh-windows-x64-setup.exe` | Windows installer |
 | `xmesh.apk` | Android application |
 
 ## Quick Setup - 1 (all)
@@ -118,20 +119,29 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash
 
 ## Windows
 
-**Install:** download `xmesh-windows-x64.zip` from the [latest release](https://github.com/TsukiNi22/xmesh/releases/latest), check it against `SHA256SUMS` (`Get-FileHash`), unzip it and run `xmesh.exe` from that folder.
+**Install:** from the [latest release](https://github.com/TsukiNi22/xmesh/releases/latest), checked against `SHA256SUMS` (`Get-FileHash`).
+
+| File | Use |
+| ---- | --- |
+| `xmesh-windows-x64-setup.exe` | installs: Start menu, uninstaller, firewall (`/S`: silent) |
+| `xmesh-windows-x64.zip` | unzip, run `xmesh.exe` there |
+
+The firewall rule opens TCP 47290 on private and domain networks, for `xmesh serve`. Projects stay in `%LOCALAPPDATA%\xmesh` after an uninstall.
 
 > [!NOTE]
-> The program is not signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
+> Nothing is signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
 
 **Cross build from Linux:** MinGW-w64 toolchain, `mingw64-libx*` and the `mingw64-` packages of the [dependencies](#dependencies).
 
 ```bash
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
 cmake --build build-win --parallel 4
+scripts/bundle_windows.sh --installer   # dist/: zip and setup (zip, mingw32-nsis, mingw64-qt6-qtsvg)
 ```
 
 **Limits on Windows:**
 - Built without OpenCV: no printed markers, no turntable masks.
+- Greyed with the reason: markers and turntable (window), markers (web).
 
 ## Usage
 ```bash

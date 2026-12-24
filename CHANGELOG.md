@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Floor plan of a scanned room, as SVG or PDF at a round scale (`xmesh plan`, terminal menu, Qt window, web viewer)
 - Comparison of two scans of one place: what appeared, moved or is gone, as figures and as coloured models (`xmesh compare`, terminal menu, Qt window, web viewer)
 - Packages (RPM, DEB, MinGW, Windows zip), CI workflows, `setup.sh`, shell completions, desktop entry, HTML documentation
+- Windows installer `xmesh-windows-x64-setup.exe` (`packaging/windows/xmesh.nsi`): Start menu, uninstaller, firewall rule of the private networks
+- `scripts/bundle_windows.sh`: the zip and the setup with every DLL, Qt plugins and licences; an unresolved DLL fails
+- CI: setup and zip cross built, then installed, run and uninstalled on a real Windows (`scripts/smoke_windows.ps1`) before anything is published
+- Windows: UTF-8 console; without OpenCV the markers and the turntable are greyed with the reason; without OpenGL 3.3 the 3D view stays empty
 
 ### Changed
 - Compute link: a cut WebSocket upload (CLI, web) is removed and starts over

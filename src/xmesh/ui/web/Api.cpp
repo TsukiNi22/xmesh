@@ -25,6 +25,7 @@ File Description:
 #include "xmesh/core/mesh/floorplan.hpp"
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/project/build.hpp"
+#include "xmesh/core/vision/vision.hpp"
 #include "xmesh/core/export/splat.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/core/mesh/measure.hpp"
@@ -109,9 +110,12 @@ _nodiscard x::net::Response xmesh::ui::Api::list_(void) const
     return x::net::Response::json(all);
 }
 
-_nodiscard x::net::Response xmesh::ui::Api::show_(const x::net::Request& request) const // xstyle: ignore CPP-SINGLE-STATEMENT (would need the summary header in Api.hpp)
+_nodiscard x::net::Response xmesh::ui::Api::show_(const x::net::Request& request) const
 {
-    return x::net::Response::json(xmesh::project::summary_json(xmesh::project::summarize(this->project_(request), false)));
+    x::app::Value shown = xmesh::project::summary_json(xmesh::project::summarize(this->project_(request), false));
+
+    shown["markers"] = xmesh::vision::available(); // false: built without OpenCV, the page greys the method
+    return x::net::Response::json(shown);
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& request) const

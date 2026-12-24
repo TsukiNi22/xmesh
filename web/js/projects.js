@@ -102,7 +102,10 @@
         app.forget();
         state.cloud = false;
         drawList();
-        if (state.current) state.current = await api(query("/api/project"));
+        if (state.current) {
+            state.current = await api(query("/api/project"));
+            state.markers = state.current.markers;
+        }
         drawProject();
         if (!state.current) return;
         await loadModel(false);

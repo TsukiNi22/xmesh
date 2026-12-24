@@ -16,3 +16,4 @@ ul.plain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ga
 #measured dd { margin: 0; }
 #measured dd:nth-child(odd) { grid-column: 1 / -1; } /* a note, without a name before it */
 #measuring[aria-pressed="true"], #heightNext[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.seg button:disabled { opacity: 0.5; cursor: default; }

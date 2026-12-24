@@ -48,6 +48,7 @@
         "object": { en: "Object", fr: "Objet" },
         "object.card": { en: "Bank card", fr: "Carte bancaire" },
         "marker.side": { en: "Side of the marker (mm)", fr: "Côté du marqueur (mm)" },
+        "marker.missing": { en: "The server cannot read markers (no OpenCV)", fr: "Le serveur ne lit pas les marqueurs (sans OpenCV)" },
         "scale.apply": { en: "Apply the scale", fr: "Appliquer l'échelle" },
         "scale.clear": { en: "Clear the points", fr: "Effacer les points" },
         "scale.done": { en: "Scale applied", fr: "Échelle appliquée" },

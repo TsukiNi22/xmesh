@@ -110,6 +110,8 @@ static constexpr std::array TEXTS = {
 
     Entry{"capture.background", "Photo without the object", "Photo sans l'objet"},
     Entry{"capture.background.done", "Object cut out of the photos", "Objet détouré sur les photos"},
+    Entry{"masks.missing", "Turntable: this build cannot cut the object out of the photos (no OpenCV)",
+        "Plateau tournant : cette version ne détoure pas l'objet sur les photos (sans OpenCV)"},
     Entry{"facts.edited", "Edited", "Modifié"},
 
     Entry{"edit.title", "Clean up", "Nettoyage"},

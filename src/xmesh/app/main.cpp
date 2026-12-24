@@ -17,6 +17,10 @@ File Description:
 ##  Entry point of xmesh
 \**************************************************************/
 
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #include <windows.h> // SetConsoleOutputCP (before libutils: its _unused macro clashes)
+#endif
 #define _Attribute
 #define _Exception
 #define _Arguments
@@ -95,6 +99,10 @@ static int run(const int argc, const char* const argv[])
 
 _cold int main(int argc, char* argv[])
 {
+    #ifdef _WIN32
+        SetConsoleOutputCP(CP_UTF8); // the texts hold non-ASCII characters
+    #endif
+
     try {
         return run(argc, argv);
     } catch (const utils::exception::IException& e) {

@@ -21,6 +21,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/project/summary.hpp"
+#include "xmesh/core/vision/vision.hpp"
 #include "xmesh/core/export/splat.hpp"
 #include "xmesh/ui/gui/MainWindow.hpp"
 #include "x/ui/widgets/keyboard.hpp"
@@ -152,6 +153,11 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     buttons->addWidget(import);
     buttons->addWidget(record);
     this->_background = x::ui::make_button(this->tr_("capture.background"));
+    // The masks are cut with OpenCV: without it the button is greyed, with the reason
+    if (!xmesh::vision::available()) {
+        this->_background->setEnabled(false);
+        this->_background->setToolTip(this->tr_("masks.missing"));
+    }
     buttons->addWidget(this->_background);
     buttons->addWidget(build);
     this->_train = x::ui::make_button(this->tr_("splats.train"));
