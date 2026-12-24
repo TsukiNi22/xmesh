@@ -32,12 +32,16 @@ File Description:
     throw utils::exception::ErrorException(code, reason);
 }
 
-// A word of the client, shown on the terminal of this computer: no control character
+// A word of the client, shown on the terminal of this computer: no control character, C1 ones included (C2 80..9F)
 _nodiscard static std::string label(const x::app::Value& message, const char* key, const std::size_t limit)
 {
     std::string text = message.value(key, "").substr(0, limit);
 
     std::erase_if(text, [](const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;});
+    for (std::size_t i = 0; i + 1 < text.size();) {
+        if (static_cast<unsigned char>(text[i]) == 0xC2 && static_cast<unsigned char>(text[i + 1]) < 0xA0) text.erase(i, 2);
+        else ++i;
+    }
     return text;
 }
 
@@ -147,31 +151,37 @@ void xmesh::compute::Session::auth_(const x::app::Value& message)
     if (!decision.accepted) return this->fail_(decision.reason);
     if (this->_services.auth.needsApproval(decision)) {
         this->_pending = decision;
-        this->send_({{"t", "wait"}, {"message", "accept this device on the compute machine"}});
+        this->send_({{"t", "wait"}, {"message", "confirm on the PC"}});
         this->_channel.ask(this->_device);
         return;
     }
-    this->welcome_(decision);
+    this->welcome_(decision, false);
 }
 
-void xmesh::compute::Session::decide(const bool accepted)
+void xmesh::compute::Session::decide(const xmesh::compute::Answer answer)
 {
     if (!this->_pending) return;
 
     const x::security::AuthDecision decision = *this->_pending;
 
     this->_pending.reset();
-    if (!accepted) return this->fail_("refused on the compute machine");
+    if (answer != xmesh::compute::Answer::Yes) return this->fail_(std::string(xmesh::compute::refusal(answer)));
     try {
-        this->welcome_(decision);
+        this->welcome_(decision, true);
     } catch (const utils::exception::IException& e) {
         this->fail_(e.info());
     }
 }
 
-void xmesh::compute::Session::welcome_(const x::security::AuthDecision& decision)
+void xmesh::compute::Session::welcome_(const x::security::AuthDecision& decision, const bool approved)
 {
     const x::app::Value admitted = this->_services.auth.admit(decision, this->_device);
+
+    // Accepted here: not asked again
+    if (approved) {
+        this->_services.registry.setTrusted(this->_device.id, true);
+        this->_device.trusted = true;
+    }
     x::app::Value welcome = {
         {"t", "welcome"},
         {"v", xmesh::compute::PROTOCOL},

@@ -73,7 +73,7 @@ struct Options {
     bool noGpu = false;
     bool force = false;
     bool yes = false;
-    bool confirm = false; // serve: an untrusted device needs a yes
+    bool confirm = true; // serve: an untrusted device needs a yes
 };
 
 //----------------------------------------------------------------//

@@ -30,7 +30,7 @@ add_compile_definitions(XMESH_VERSION="${PROJECT_VERSION}")
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED) # Check utils dependencies existance
 find_package(Threads REQUIRED)
-find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design security net web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
+find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design security net term web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
 
 set(XMESH_WITH_GUI OFF)
 if(XMESH_GUI)
@@ -160,6 +160,7 @@ set(SRC_SHARED
     src/xmesh/core/compute/UploadStore.cpp
     src/xmesh/core/compute/JobQueue.cpp
     src/xmesh/core/compute/runner.cpp
+    src/xmesh/core/compute/question.cpp
     src/xmesh/core/compute/Session.cpp
     src/xmesh/core/compute/HttpApi.cpp
     src/xmesh/core/compute/Node.cpp
@@ -264,7 +265,7 @@ if(XMESH_WITH_OPENCV)
     target_link_libraries(${TARGET}_core PRIVATE ${OpenCV_LIBS})
 endif()
 target_link_libraries(${TARGET}_front PUBLIC ${TARGET}_core)
-target_link_libraries(${TARGET} PRIVATE ${TARGET}_front)
+target_link_libraries(${TARGET} PRIVATE ${TARGET}_front x::term) # the question of `serve` is typed in raw mode
 if(XMESH_WITH_GUI)
     target_link_libraries(${TARGET} PRIVATE
         x::ui

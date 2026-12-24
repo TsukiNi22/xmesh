@@ -32,7 +32,7 @@ window.xmesh = window.xmesh || {};
         "log": { en: "Log", fr: "Journal" },
         "stop": { en: "Cancel", fr: "Annuler" },
         "stop.ask": { en: "The work done on this model stops.", fr: "Le travail fait sur ce modèle s'arrête." },
-        "wait": { en: "Accept this device on the compute machine.", fr: "Acceptez cet appareil sur la machine de calcul." },
+        "wait": { en: "Confirm on the PC: answer y in the terminal of xmesh serve.", fr: "Confirmez sur le PC : répondez y dans le terminal de xmesh serve." },
         "connecting": { en: "Connecting…", fr: "Connexion…" },
         "lost": { en: "The connection was closed.", fr: "La connexion a été fermée." },
         "expired": { en: "Type the pairing code again.", fr: "Saisissez à nouveau le code d'appairage." },

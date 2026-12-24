@@ -34,6 +34,11 @@ File Description:
 
 static constexpr const char* NODE_USAGE = "host[:port] or the xmesh:// link of the node";
 
+static void say_waiting(void)
+{
+    std::cerr << "confirm on the PC: answer y in the terminal of xmesh serve" << std::endl;
+}
+
 [[noreturn]] static void wrong(const std::string& usage)
 {
     throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "usage: xmesh " + usage);
@@ -136,6 +141,7 @@ int xmesh::app::command_send(const xmesh::app::Options& options, const xmesh::pr
 
     xmesh::compute::Client client(known_nodes(context), x::app::host_name());
 
+    client.setWaiting(say_waiting);
     client.connect(node);
 
     const std::string id = client.submit(archive,
@@ -170,6 +176,7 @@ int xmesh::app::command_jobs(const xmesh::app::Options& options, const xmesh::pr
 
     xmesh::compute::Client client(known_nodes(context), x::app::host_name());
 
+    client.setWaiting(say_waiting);
     client.connect(node);
     if (action == "get") {
         const std::filesystem::path model = options.targets.size() > 3 ? std::filesystem::path(options.targets[3])

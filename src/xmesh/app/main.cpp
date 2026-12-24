@@ -52,6 +52,7 @@ static constexpr const char* DESCRIPTION =
     "  xmesh compare <name> <other>              what differs between two scans, figures and coloured copies\n"
     "  xmesh view [name]                     the 3D viewer (--web: in the browser)\n"
     "  xmesh serve                           compute for a phone or another machine, paired with the code shown\n"
+    "                                        (a new one also needs a yes here, --no-confirm: the code alone)\n"
     "  xmesh send <name|file.xcap> <node>    rebuild on that node, then fetch the model and its log\n"
     "  xmesh jobs <node> [cancel|remove|get <id>]           the jobs of this machine on a node\n"
     "  xmesh devices [revoke|trust|untrust <id>|forget <node>]  paired devices, known nodes";

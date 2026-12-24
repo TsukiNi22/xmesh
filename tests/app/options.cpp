@@ -56,6 +56,12 @@ TEST(Options, TheValueOfAFlagIsNeverATarget) {
     EXPECT_DOUBLE_EQ(*options.marker, 50.0);
 }
 
+TEST(Options, ANewDeviceNeedsAYesByDefault) {
+    EXPECT_TRUE(read({"serve"}).confirm);
+    EXPECT_TRUE(read({"serve", "--confirm"}).confirm);
+    EXPECT_FALSE(read({"serve", "--no-confirm"}).confirm);
+}
+
 TEST(Options, Refusals) {
     EXPECT_EQ(tests::tools::code_of([] {(void)read({"fly"});}), utils::exception::InternalCode::InvalidArgument);
     EXPECT_EQ(tests::tools::code_of([] {(void)read({"view", "--port", "70000"});}), utils::exception::InternalCode::InvalidArgument);

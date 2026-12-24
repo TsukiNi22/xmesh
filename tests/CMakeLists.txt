@@ -80,6 +80,7 @@ set(SRC
     core/compute/file_piece.cpp
     core/compute/UploadStore.cpp
     core/compute/JobQueue.cpp
+    core/compute/question.cpp
     core/compute/Session.cpp
     core/compute/HttpApi.cpp
     core/compute/Client.cpp

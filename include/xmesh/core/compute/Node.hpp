@@ -25,6 +25,7 @@ File Description:
     #include <utils/utils.hpp>                       // _nodiscard
     #include "UploadStore.hpp"                       // xmesh::compute::UploadStore
     #include "protocol.hpp"                          // xmesh::compute::DEFAULT_PORT
+    #include "question.hpp"                          // xmesh::compute::Approve, Gate
     #include "JobQueue.hpp"                          // xmesh::compute::JobQueue, Builder, QueueListener
     #include "Session.hpp"                           // xmesh::compute::Session
     #include "HttpApi.hpp"                           // xmesh::compute::HttpApi
@@ -52,13 +53,8 @@ struct NodeOptions {
     std::filesystem::path folder; // certificate, devices, uploads, jobs
     std::string address = "0.0.0.0"; // of every interface: the phone is on the network
     std::uint16_t port = xmesh::compute::DEFAULT_PORT; // 0: any free one
-    bool confirm = false; // a device not trusted yet also needs a local yes
+    bool confirm = true; // a device not trusted yet also needs a local yes
 };
-
-//----------------------------------------------------------------//
-/* TYPEDEF */
-// Asked on the worker thread of the node, which it must not block: `answer` may be called later from any thread
-using Approve = std::function<void(const x::security::Device& device, std::function<void(const bool)> answer)>;
 
 //----------------------------------------------------------------//
 /* CLASS */
@@ -72,7 +68,7 @@ class Node {
         struct Peer; // one websocket and its session
 
         xmesh::compute::NodeOptions _options;
-        xmesh::compute::Approve _approve;
+        xmesh::compute::Gate _gate; // asked on the worker thread
         x::security::Certificate _certificate;
         x::security::DeviceRegistry _registry;
         x::security::PairingCode _code;

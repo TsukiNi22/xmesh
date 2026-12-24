@@ -273,6 +273,7 @@ _nodiscard x::app::Value xmesh::compute::Client::expect_(std::string_view type, 
         if (received == "error")
             refuse(utils::exception::InternalCode::InvalidArgument, value.value("message", "refused by the node"));
         if (received == type) return value;
+        if (received == "wait" && this->_waiting) this->_waiting();
     }
     refuse(utils::exception::InternalCode::SocketInit, "no answer from the node");
 }

@@ -25,6 +25,7 @@ File Description:
     #include <utils/utils.hpp>                       // _nodiscard
     #include "x/app/settings/access.hpp"             // x::app::Value
     #include "UploadStore.hpp"                       // xmesh::compute::UploadStore
+    #include "question.hpp"                          // xmesh::compute::Answer
     #include "JobQueue.hpp"                          // xmesh::compute::JobQueue, QueuedJob
     #include "Tokens.hpp"                            // xmesh::compute::Tokens
     #include <x/security/pairing/DeviceRegistry.hpp> // x::security::DeviceRegistry, Device
@@ -82,7 +83,7 @@ class Session {
         void fail_(const std::string& reason); // error message then close
         void hello_(const x::app::Value& message);
         void auth_(const x::app::Value& message);
-        void welcome_(const x::security::AuthDecision& decision);
+        void welcome_(const x::security::AuthDecision& decision, const bool approved);
         void command_(const std::string& type, const x::app::Value& message);
         void download_(const std::string& id, const std::uint64_t offset, const bool log);
         void abandon_(void); // the unfinished upload removed
@@ -95,7 +96,7 @@ class Session {
         // ---------- Pre-Function -------- //
         void onText(std::string_view text);
         void onBinary(std::string_view data);
-        void decide(const bool accepted); // answer of the local approval
+        void decide(const xmesh::compute::Answer answer); // of the local approval
         void push(const xmesh::compute::QueuedJob& job); // sent when it is a job of this device
         void closed(void); // the connection is gone
 

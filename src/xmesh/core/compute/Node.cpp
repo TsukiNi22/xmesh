@@ -47,7 +47,7 @@ static std::filesystem::path prepared(const std::filesystem::path& folder)
 }
 
 xmesh::compute::Node::Node(xmesh::compute::NodeOptions options, xmesh::compute::Builder builder, xmesh::compute::Approve approve)
-: _options{std::move(options)}, _approve{std::move(approve)}, _certificate{prepared(_options.folder)},
+: _options{std::move(options)}, _gate{std::move(approve)}, _certificate{prepared(_options.folder)},
     _registry{_options.folder}, _uploads{_options.folder / "uploads"}, _queue{_options.folder, std::move(builder)}
 {
     /* Nothing */
@@ -171,13 +171,10 @@ void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, co
     channel.binary = [wire](const std::string& data) {if (const std::shared_ptr<x::net::WebSocket> open = wire.lock()) open->sendBinary(data);};
     channel.close = [wire]() {if (const std::shared_ptr<x::net::WebSocket> open = wire.lock()) open->close(1008, "refused");};
     channel.ask = [this, weak](const x::security::Device& device) {
-        const std::function<void(const bool)> answer = [this, weak](const bool accepted) {
+        this->_gate.ask(device, [this, weak](const xmesh::compute::Answer answer) {
             if (const std::shared_ptr<Peer> open = weak.lock())
-                this->post_(open, [accepted](xmesh::compute::Session& session) {session.decide(accepted);});
-        };
-
-        if (this->_approve) this->_approve(device, answer);
-        else answer(false);
+                this->post_(open, [answer](xmesh::compute::Session& session) {session.decide(answer);});
+        });
     };
 
     peer->socket = socket;

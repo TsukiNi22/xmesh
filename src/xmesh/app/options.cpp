@@ -82,7 +82,8 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
     parser.setFlag("force", {"f", "", "force", ""}, {}, "export, send, jobs: replace the files that exist, masks: compute them again");
     parser.setFlag("yes", {"y", "", "yes", ""}, {}, "delete: do not ask");
-    parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a device that is not trusted also needs a yes here");
+    parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a device that is not trusted also needs a yes here (the default)");
+    parser.setFlag("no-confirm", {"", "", "no-confirm", ""}, {}, "serve: the pairing code alone is enough");
     x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Web | x::app::CommonFlag::Json
         | x::app::CommonFlag::Doctor | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);
 }
@@ -165,6 +166,7 @@ _nodiscard xmesh::app::Options xmesh::app::read_options(const utils::arguments::
         else if (id == "force") options.force = true;
         else if (id == "yes") options.yes = true;
         else if (id == "confirm") options.confirm = true;
+        else if (id == "no-confirm") options.confirm = false;
     }
     if (options.port < 0 || options.port > 65535)
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "port: " + std::to_string(options.port));

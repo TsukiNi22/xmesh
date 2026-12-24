@@ -146,14 +146,14 @@ TEST_F(SessionTest, AcceptedOnTheNode) {
     EXPECT_EQ(this->last_().value("t", ""), "wait");
     EXPECT_TRUE(this->_asked);
     EXPECT_FALSE(this->_session.ready());
-    this->_session.decide(true);
+    this->_session.decide(xmesh::compute::Answer::Yes);
     EXPECT_EQ(this->last_().value("t", ""), "welcome");
     EXPECT_TRUE(this->_session.ready());
 }
 
 TEST_F(SessionTest, ANameCannotDriveTheTerminal) {
     this->_auth.configure({});
-    this->say_({{"t", "hello"}, {"device", ""}, {"name", "Ph\x1b[2Jone\r\n"}, {"kind", "apk"}, {"os", "Android"}, // xstyle: ignore LU-ANSI - test data: what a hostile client sends
+    this->say_({{"t", "hello"}, {"device", ""}, {"name", "Ph\x1b[2Jo\xc2\x9bne\r\n"}, {"kind", "apk"}, {"os", "Android"}, // xstyle: ignore LU-ANSI - test data: what a hostile client sends
         {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}});
     this->auth_(this->_code.display());
     EXPECT_EQ(this->_askedName, "Ph[2Jone");
@@ -162,10 +162,66 @@ TEST_F(SessionTest, ANameCannotDriveTheTerminal) {
 TEST_F(SessionTest, RefusedOnTheNode) {
     this->_auth.configure({});
     this->pair_();
-    this->_session.decide(false);
+    this->_session.decide(xmesh::compute::Answer::No);
+    EXPECT_EQ(this->last_().value("message", ""), "refused on the PC");
     EXPECT_TRUE(this->_closed);
     EXPECT_FALSE(this->_session.ready());
     EXPECT_TRUE(this->_registry.devices().empty());
+}
+
+TEST_F(SessionTest, RefusedWithoutAnAnswer) {
+    this->_auth.configure({});
+    this->pair_();
+    this->_session.decide(xmesh::compute::Answer::Silent);
+    EXPECT_EQ(this->last_().value("message", ""), xmesh::compute::refusal(xmesh::compute::Answer::Silent));
+    EXPECT_TRUE(this->_closed);
+    EXPECT_TRUE(this->_registry.devices().empty());
+}
+
+TEST_F(SessionTest, RefusedWithNoOneToAsk) {
+    this->_auth.configure({});
+    this->pair_();
+    this->_session.decide(xmesh::compute::Answer::Nobody);
+    EXPECT_EQ(this->last_().value("message", ""), xmesh::compute::refusal(xmesh::compute::Answer::Nobody));
+    EXPECT_TRUE(this->_closed);
+    EXPECT_TRUE(this->_registry.devices().empty());
+}
+
+TEST_F(SessionTest, AnAcceptedDeviceIsNotAskedAgain) {
+    this->_auth.configure({});
+    this->pair_();
+    this->_session.decide(xmesh::compute::Answer::Yes);
+
+    const std::string device = this->last_().at("device").value("id", "");
+
+    ASSERT_TRUE(this->_registry.find(device));
+    EXPECT_TRUE(this->_registry.find(device)->trusted);
+
+    bool asked = false;
+    std::vector<x::app::Value> sent;
+    xmesh::compute::Session again{
+        {this->_auth, this->_registry, this->_uploads, this->_queue, this->_tokens, "node"},
+        {
+            [&sent](const std::string& text) {sent.push_back(x::app::Value::parse(text));},
+            [](const std::string&) {},
+            [] {},
+            [&asked](const x::security::Device&) {asked = true;},
+        },
+        "192.0.2.1",
+    };
+
+    again.onText(x::app::Value({{"t", "hello"}, {"device", device}, {"name", "Phone"}, {"kind", "apk"}, {"os", "Android"},
+        {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}}).dump());
+    again.onText(x::app::Value({{"t", "auth"}, {"method", "code"}, {"code", this->_code.display()}, {"remember", false}}).dump());
+    EXPECT_TRUE(again.ready());
+    EXPECT_FALSE(asked);
+}
+
+// --no-confirm: the policy of the fixture
+TEST_F(SessionTest, TheCodeAloneWithoutTheApproval) {
+    this->pair_();
+    EXPECT_TRUE(this->_session.ready());
+    EXPECT_FALSE(this->_asked);
 }
 
 TEST_F(SessionTest, UploadBuildAndDownload) {

@@ -155,7 +155,11 @@ xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
 xmesh measure cube                      # surface and volume
 xmesh view cube --web
+xmesh serve                             # builds for a phone or another computer
 ```
+
+`serve` shows a pairing code. A new device also needs a `y` on that terminal within 60 s.
+`--no-confirm` accepts the code alone.
 
 | Command | Opens |
 | ------- | ----- |

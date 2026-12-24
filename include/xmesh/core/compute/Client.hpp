@@ -67,6 +67,7 @@ class Client {
         std::filesystem::path _knownHosts;
         std::string _name; // of this device, shown on the node
         std::string _host; // name of the node
+        std::function<void(void)> _waiting; // the node asks its user
 
         // ---------- Pre-Function -------- //
         void send_(const x::app::Value& message);
@@ -87,6 +88,8 @@ class Client {
         void remove(const std::string& id);
 
         // ------------ Function ---------- //
+        /* setter */
+        inline void setWaiting(std::function<void(void)> waiting) {this->_waiting = std::move(waiting);}; // called while a yes is waited for
         /* getter */
         _nodiscard inline const std::string& host(void) const {return this->_host;};
 
