@@ -41,6 +41,7 @@ class Tokens {
         struct Token {
             std::string device;
             std::chrono::steady_clock::time_point expiry;
+            bool trusted = false; // the device was when the token was given
         };
 
         std::map<std::string, Token, std::less<>> _tokens;
@@ -50,9 +51,11 @@ class Tokens {
 
     public:
         // ---------- Pre-Function -------- //
-        _nodiscard std::string issue(std::string_view device);
+        _nodiscard std::string issue(std::string_view device, const bool trusted = false);
         _nodiscard std::optional<std::string> device(std::string_view token); // nullopt: unknown or expired
         void revoke(std::string_view device);
+        // Keeps the tokens `kept` says yes to, which may update what is known of the trust
+        void review(const std::function<bool(const std::string& device, bool& trusted)>& kept);
 
         // ---------- Constructor --------- //
         explicit Tokens(const std::chrono::seconds lifetime = std::chrono::hours(12),

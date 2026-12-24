@@ -35,6 +35,7 @@ inline constexpr std::uint64_t MAX_CAPTURE = 4294967295ULL; // bytes: a .xcap is
 inline constexpr std::size_t CHUNK = 1024 * 1024; // bytes sent at once
 inline constexpr std::size_t MAX_BODY = 2 * CHUNK; // of a request or a binary message
 inline constexpr std::size_t MAX_UNFINISHED = 8; // uploads of one device
+inline constexpr std::size_t MAX_UNPAIRED_MESSAGE = 4096; // bytes of a message of a link not paired yet
 
 } // namespace end
 

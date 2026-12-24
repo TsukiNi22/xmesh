@@ -103,10 +103,17 @@ class Session {
         // ------------ Function ---------- //
         /* getter */
         _nodiscard inline bool ready(void) const {return this->_ready;};
+        // The device list changed: closed when the access of this device is gone
+        inline void review(void) {if (this->_ready) (void)this->revoked_();};
 
         // ---------- Constructor --------- //
         Session(xmesh::compute::Services services, xmesh::compute::Channel channel, std::string address);
 };
+
+//----------------------------------------------------------------//
+/* PROTOTYPE */
+// false once an admitted device is removed, banned or no longer trusted. `trusted`: it was, follows a trust given since
+_nodiscard bool still_admitted(const std::optional<x::security::Device>& device, bool& trusted);
 
 } // namespace end
 

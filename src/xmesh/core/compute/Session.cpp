@@ -45,6 +45,13 @@ _nodiscard static std::string label(const x::app::Value& message, const char* ke
     return text;
 }
 
+_nodiscard bool xmesh::compute::still_admitted(const std::optional<x::security::Device>& device, bool& trusted)
+{
+    if (!device || device->banned || (trusted && !device->trusted)) return false;
+    trusted = device->trusted;
+    return true;
+}
+
 xmesh::compute::Session::Session(xmesh::compute::Services services, xmesh::compute::Channel channel, std::string address)
 : _services{std::move(services)}, _channel{std::move(channel)}, _address{std::move(address)}
 {
@@ -76,9 +83,8 @@ void xmesh::compute::Session::closed(void)
 
 _nodiscard bool xmesh::compute::Session::revoked_(void)
 {
-    const std::optional<x::security::Device> device = this->_services.registry.find(this->_device.id);
-
-    if (device && !device->banned) return false;
+    if (xmesh::compute::still_admitted(this->_services.registry.find(this->_device.id), this->_device.trusted)) return false;
+    this->_services.tokens.revoke(this->_device.id);
     this->fail_("this device was revoked");
     return true;
 }
@@ -187,7 +193,7 @@ void xmesh::compute::Session::welcome_(const x::security::AuthDecision& decision
         {"v", xmesh::compute::PROTOCOL},
         {"proof", decision.proof},
         {"host", this->_services.host},
-        {"token", this->_services.tokens.issue(this->_device.id)},
+        {"token", this->_services.tokens.issue(this->_device.id, this->_device.trusted)},
     };
 
     if (!admitted.is_null()) welcome["device"] = admitted;

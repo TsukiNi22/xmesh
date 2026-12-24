@@ -38,6 +38,12 @@ struct xmesh::compute::Node::Peer {
     std::weak_ptr<x::net::WebSocket> socket;
     std::unique_ptr<xmesh::compute::Session> session; // called on the worker only
     x::app::Backlog backlog{BACKLOG};
+    std::string address;
+    std::uint64_t arrival = 0; // the lowest is the oldest
+    std::size_t deadline = 0; // timer of the pairing, 0: none
+    bool waiting = false; // on the loop: the local yes is asked
+    bool paired = false; // on the loop
+    bool reported = false; // on the worker: the loop was told it is paired
 };
 
 static std::filesystem::path prepared(const std::filesystem::path& folder)
@@ -145,6 +151,42 @@ void xmesh::compute::Node::stop(void)
     this->_server.reset();
 }
 
+void xmesh::compute::Node::forget_(const std::shared_ptr<Peer> peer)
+{
+    this->_loop.cancel(peer->deadline);
+    // Once: stop() takes the peers before it closes them
+    if (this->_peers.erase(peer) != 0) this->post_(peer, [](xmesh::compute::Session& session) {session.closed();});
+}
+
+void xmesh::compute::Node::room_(const std::string& address)
+{
+    std::shared_ptr<Peer> oldest;
+    std::shared_ptr<Peer> same; // oldest of this address
+    std::size_t all = 0;
+    std::size_t here = 0;
+
+    // A link that waits for the local yes gave the code: never closed here
+    for (const std::shared_ptr<Peer>& peer: this->_peers) {
+        if (peer->paired || peer->waiting) continue;
+        ++all;
+        if (!oldest || peer->arrival < oldest->arrival) oldest = peer;
+        if (peer->address != address) continue;
+        ++here;
+        if (!same || peer->arrival < same->arrival) same = peer;
+    }
+
+    // The new one gets in: the oldest of its address or of all leaves
+    const std::shared_ptr<Peer> gone = here >= this->_options.unpairedPerAddress ? same
+        : all >= this->_options.unpaired ? oldest : nullptr;
+
+    if (!gone) return;
+
+    const std::shared_ptr<x::net::WebSocket> socket = gone->socket.lock();
+
+    this->forget_(gone);
+    if (socket) socket->abort();
+}
+
 void xmesh::compute::Node::reload_(void)
 {
     std::error_code error;
@@ -157,7 +199,16 @@ void xmesh::compute::Node::reload_(void)
     } catch (const utils::exception::IException&) {
         // Read while written: the next second reads it
         this->_registryTime = {};
+        return;
     }
+    // On the worker: the trust of a device is written there, never seen halfway between two calls
+    this->_worker.post([this]() {
+        this->_tokens.review([this](const std::string& device, bool& trusted) {
+            return xmesh::compute::still_admitted(this->_registry.find(device), trusted);
+        });
+    });
+    for (const std::shared_ptr<Peer>& peer: this->_peers)
+        this->post_(peer, [](xmesh::compute::Session& session) {session.review();});
 }
 
 void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, const std::string& address)
@@ -171,13 +222,23 @@ void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, co
     channel.binary = [wire](const std::string& data) {if (const std::shared_ptr<x::net::WebSocket> open = wire.lock()) open->sendBinary(data);};
     channel.close = [wire]() {if (const std::shared_ptr<x::net::WebSocket> open = wire.lock()) open->close(1008, "refused");};
     channel.ask = [this, weak](const x::security::Device& device) {
+        // The answer has its own delay
+        this->_loop.post([this, weak]() {
+            if (const std::shared_ptr<Peer> open = weak.lock()) {
+                this->_loop.cancel(open->deadline);
+                open->waiting = true;
+            }
+        });
         this->_gate.ask(device, [this, weak](const xmesh::compute::Answer answer) {
             if (const std::shared_ptr<Peer> open = weak.lock())
                 this->post_(open, [answer](xmesh::compute::Session& session) {session.decide(answer);});
         });
     };
 
+    this->room_(address);
     peer->socket = socket;
+    peer->address = address;
+    peer->arrival = ++this->_arrivals;
     peer->session = std::make_unique<xmesh::compute::Session>(this->services_(), std::move(channel), address);
     socket->onText([this, weak](std::string_view text) {
         if (const std::shared_ptr<Peer> open = weak.lock()) this->deliver_(open, std::string(text), false);
@@ -186,23 +247,37 @@ void xmesh::compute::Node::accept_(std::shared_ptr<x::net::WebSocket> socket, co
         if (const std::shared_ptr<Peer> open = weak.lock()) this->deliver_(open, std::string(data), true);
     });
     socket->onClose([this, weak]() {
-        // Once: stop() takes the peers before it closes them
-        if (const std::shared_ptr<Peer> open = weak.lock(); open && this->_peers.erase(open) != 0)
-            this->post_(open, [](xmesh::compute::Session& session) {session.closed();});
+        if (const std::shared_ptr<Peer> open = weak.lock()) this->forget_(open);
     });
     this->_peers.insert(peer);
+    peer->deadline = this->_loop.after(this->_options.pairing, [this, weak]() {
+        const std::shared_ptr<Peer> open = weak.lock();
+
+        if (!open || open->paired || open->waiting) return;
+
+        const std::shared_ptr<x::net::WebSocket> late = open->socket.lock();
+
+        this->forget_(open);
+        if (late) late->close(1008, "pairing timeout");
+    });
 }
 
 void xmesh::compute::Node::post_(std::shared_ptr<Peer> peer, std::function<void(xmesh::compute::Session&)> call)
 {
     // The peer is held until the call ends
-    this->_worker.post([peer = std::move(peer), call = std::move(call)]() {
+    this->_worker.post([this, peer = std::move(peer), call = std::move(call)]() {
         try {
             call(*peer->session);
         } catch (const std::exception&) {
             // Not an answer of the protocol: the client is told by the close
             if (const std::shared_ptr<x::net::WebSocket> open = peer->socket.lock()) open->close(1011, "internal error");
         }
+        if (peer->reported || !peer->session->ready()) return;
+        peer->reported = true;
+        this->_loop.post([this, peer]() {
+            this->_loop.cancel(peer->deadline);
+            peer->paired = true;
+        });
     });
 }
 
@@ -210,6 +285,11 @@ void xmesh::compute::Node::deliver_(const std::shared_ptr<Peer>& peer, std::stri
 {
     const std::size_t cost = data.size() + MESSAGE_COST;
 
+    // Pairing needs a few short texts. A client sends a piece after the answer to its upload: paired by then
+    if (!peer->paired && (binary || data.size() > xmesh::compute::MAX_UNPAIRED_MESSAGE)) {
+        if (const std::shared_ptr<x::net::WebSocket> open = peer->socket.lock()) open->close(1009, "too large before pairing");
+        return;
+    }
     if (!peer->backlog.add(cost)) {
         if (const std::shared_ptr<x::net::WebSocket> open = peer->socket.lock()) open->close(1009, "too much at once");
         return;

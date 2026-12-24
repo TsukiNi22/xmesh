@@ -82,6 +82,7 @@ set(SRC
     core/compute/JobQueue.cpp
     core/compute/question.cpp
     core/compute/Session.cpp
+    core/compute/Node.cpp
     core/compute/HttpApi.cpp
     core/compute/Client.cpp
 

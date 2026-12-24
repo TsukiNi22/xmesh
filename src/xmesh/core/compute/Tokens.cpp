@@ -30,14 +30,14 @@ xmesh::compute::Tokens::Tokens(const std::chrono::seconds lifetime, std::functio
     /* Nothing */
 }
 
-_nodiscard std::string xmesh::compute::Tokens::issue(std::string_view device)
+_nodiscard std::string xmesh::compute::Tokens::issue(std::string_view device, const bool trusted)
 {
     const std::lock_guard lock(this->_lock);
     const std::chrono::steady_clock::time_point now = this->_now();
     const std::string token = x::security::random_id(32);
 
     std::erase_if(this->_tokens, [now](const std::pair<const std::string, xmesh::compute::Tokens::Token>& entry) {return entry.second.expiry <= now;});
-    this->_tokens[token] = {std::string(device), now + this->_lifetime};
+    this->_tokens[token] = {std::string(device), now + this->_lifetime, trusted};
     return token;
 }
 
@@ -55,4 +55,11 @@ void xmesh::compute::Tokens::revoke(std::string_view device)
     const std::lock_guard lock(this->_lock);
 
     std::erase_if(this->_tokens, [device](const std::pair<const std::string, xmesh::compute::Tokens::Token>& entry) {return entry.second.device == device;});
+}
+
+void xmesh::compute::Tokens::review(const std::function<bool(const std::string& device, bool& trusted)>& kept)
+{
+    const std::lock_guard lock(this->_lock);
+
+    std::erase_if(this->_tokens, [&kept](std::pair<const std::string, xmesh::compute::Tokens::Token>& entry) {return !kept(entry.second.device, entry.second.trusted);});
 }

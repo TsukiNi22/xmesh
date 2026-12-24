@@ -39,7 +39,8 @@ File Description:
     #include <x/net/loop/Loop.hpp>                   // x::net::Loop
     #include <filesystem>                            // std::filesystem
     #include <functional>                            // std::function
-    #include <cstdint>                               // std::uint16_t
+    #include <cstdint>                               // std::uint16_t, std::uint64_t
+    #include <chrono>                                // std::chrono::milliseconds
     #include <memory>                                // std::unique_ptr, std::shared_ptr
     #include <string>                                // std::string
     #include <vector>                                // std::vector
@@ -54,6 +55,9 @@ struct NodeOptions {
     std::string address = "0.0.0.0"; // of every interface: the phone is on the network
     std::uint16_t port = xmesh::compute::DEFAULT_PORT; // 0: any free one
     bool confirm = true; // a device not trusted yet also needs a local yes
+    std::chrono::milliseconds pairing{30000}; // a link not paired by then is closed, the wait for the local yes not counted
+    std::size_t unpaired = 16; // links not paired yet at once, the oldest one closed beyond
+    std::size_t unpairedPerAddress = 4; // the same for one address
 };
 
 //----------------------------------------------------------------//
@@ -80,6 +84,7 @@ class Node {
         std::unique_ptr<xmesh::compute::HttpApi> _api;
         std::unique_ptr<x::net::Server> _server;
         std::set<std::shared_ptr<Peer>> _peers; // on the loop only
+        std::uint64_t _arrivals = 0; // links accepted, gives their age
         xmesh::compute::QueueListener _report;
         std::filesystem::file_time_type _registryTime;
         x::app::Worker _worker; // last: what is left is run while the rest still exists
@@ -91,6 +96,8 @@ class Node {
         void post_(std::shared_ptr<Peer> peer, std::function<void(xmesh::compute::Session&)> call);
         // A message of a client, on the loop: queued, the connection closed when too much waits
         void deliver_(const std::shared_ptr<Peer>& peer, std::string data, const bool binary);
+        void forget_(const std::shared_ptr<Peer> peer); // out of the node, its session closed. By value: may be in _peers
+        void room_(const std::string& address); // for one more link of this address
         void reload_(void); // devices changed by another process (revoke, trust)
 
     public:
