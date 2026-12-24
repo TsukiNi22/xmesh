@@ -7,7 +7,8 @@
 ; File Description:
 ;;  Windows installer of xmesh (NSIS): the files of the bundle, Start menu, firewall of the private networks,
 ;;  Add or remove programs, uninstaller
-;;  makensis -DVERSION=x.y.z -DSOURCE=<bundle folder> -DOUTFILE=<setup.exe> packaging/windows/xmesh.nsi
+;;  makensis -DVERSION=x.y.z -DSOURCE=<bundle folder> -DUNINSTALL_LIST=<file> -DOUTFILE=<setup.exe>
+;;  packaging/windows/xmesh.nsi
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -19,6 +20,9 @@ SetCompressorDictSize 64
 !ifndef SOURCE
     !error "SOURCE (folder of the bundle: xmesh.exe and its dll) is required"
 !endif
+!ifndef UNINSTALL_LIST
+    !error "UNINSTALL_LIST (Delete and RMDir of what SOURCE holds, made by scripts/bundle_windows.sh) is required"
+!endif
 !ifndef OUTFILE
     !define OUTFILE "xmesh-windows-x64-setup.exe"
 !endif
@@ -27,11 +31,11 @@ SetCompressorDictSize 64
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 
 Name "xmesh ${VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\xmesh"
-InstallDirRegKey HKLM "Software\xmesh" "InstallDir"
 RequestExecutionLevel admin
 BrandingText "xmesh ${VERSION}"
 VIProductVersion "${VERSION}.0"
@@ -49,7 +53,7 @@ VIAddVersionKey "LegalCopyright" "MIT"
 !define MUI_FINISHPAGE_RUN_PARAMETERS "--gui"
 !define MUI_FINISHPAGE_RUN_TEXT "Start xmesh"
 
-; No folder page: the uninstaller removes the whole folder, which is always its own
+; No folder page: /D= chooses another one
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${SOURCE}\LICENSE"
 !insertmacro MUI_PAGE_INSTFILES
@@ -61,11 +65,19 @@ VIAddVersionKey "LegalCopyright" "MIT"
 
 Function .onInit
     ${IfNot} ${RunningX64}
-        MessageBox MB_ICONSTOP "xmesh needs a 64 bits Windows."
+        MessageBox MB_ICONSTOP "xmesh needs a 64 bits Windows." /SD IDOK
         Abort
     ${EndIf}
     SetRegView 64
     SetShellVarContext all
+
+    ; An update goes where the program is (InstallDirRegKey would read the 32 bits view); /D= still wins
+    ${If} $INSTDIR == "$PROGRAMFILES64\xmesh"
+        ReadRegStr $0 HKLM "Software\xmesh" "InstallDir"
+        ${If} $0 != ""
+            StrCpy $INSTDIR $0
+        ${EndIf}
+    ${EndIf}
 FunctionEnd
 
 Function un.onInit
@@ -74,6 +86,15 @@ Function un.onInit
 FunctionEnd
 
 Section "xmesh"
+    ; A folder of its own: never one that holds the files of the user
+    ${DirState} "$INSTDIR" $0
+    ${If} $0 == 1
+    ${AndIfNot} ${FileExists} "$INSTDIR\xmesh.exe"
+        MessageBox MB_ICONSTOP "$INSTDIR is not empty: choose a folder of its own for xmesh." /SD IDOK
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
+
     nsExec::Exec 'taskkill /F /IM xmesh.exe' ; an update: the running one stops first
     Pop $0
     SetOutPath "$INSTDIR"
@@ -110,8 +131,14 @@ Section "Uninstall"
     Pop $0
     nsExec::Exec 'netsh advfirewall firewall delete rule name=xmesh'
     Pop $0
-    RMDir /r "$SMPROGRAMS\xmesh"
-    RMDir /r "$INSTDIR"
+    Delete "$SMPROGRAMS\xmesh\xmesh.lnk"
+    Delete "$SMPROGRAMS\xmesh\Uninstall xmesh.lnk"
+    RMDir "$SMPROGRAMS\xmesh"
+    ; Only what was installed: a file added to the folder stays, and keeps its folder
+    !include "${UNINSTALL_LIST}"
+    Delete "$INSTDIR\xmesh.ico"
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir "$INSTDIR"
     DeleteRegKey HKLM "${UNINSTALL_KEY}"
     DeleteRegKey HKLM "Software\xmesh"
     ; the projects and the settings stay in %LOCALAPPDATA%\xmesh

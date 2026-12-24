@@ -7,8 +7,9 @@ File Name:
 
 File Description:
 ##  Test of the release files on a real Windows (CI): silent install, --version, --help, projects in a folder with
-##  a space and an accent, the refusal of what needs OpenCV, the node answers, the window stays open, silent
-##  uninstall, nothing left; then the zip unpacked in a folder with a space and an accent
+##  a space and an accent, the refusal of what needs OpenCV, the node answers, the window stays open. A folder
+##  in use is refused, the uninstall keeps the files added to the folder of the program and leaves nothing
+##  else; then the zip unpacked in a folder with a space and an accent
 #>
 [CmdletBinding()]
 param(
@@ -38,6 +39,20 @@ function Refused([string]$Program, [string[]]$Arguments, [string]$Reason) {
     if ($said -notmatch $Reason) { throw "xmesh $Arguments failed without its reason ($Reason): $said" }
 }
 
+function Install([string[]]$Arguments) {
+    $install = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
+    if ($install.ExitCode -ne 0) { throw "the setup $Arguments failed ($($install.ExitCode))" }
+}
+
+# The uninstaller runs from a copy of itself and returns at once: its last action is waited for
+function Uninstall([string]$From) {
+    Start-Process -FilePath (Join-Path $From "uninstall.exe") -ArgumentList "/S" -Wait
+    for ($i = 0; $i -lt 60 -and (Test-Path $keys[1]); ++$i) { Start-Sleep -Seconds 1 }
+    if (Test-Path $keys[1]) { throw "the uninstall of $From did not end" }
+    & netsh advfirewall firewall show rule name=xmesh | Out-Null
+    if ($LASTEXITCODE -eq 0) { throw "the firewall rule is left after the uninstall" }
+}
+
 function Projects([string]$Program) {
     Run $Program "new", "smoke"
     $listed = & $Program list | Out-String
@@ -51,8 +66,16 @@ function Projects([string]$Program) {
 New-Item -ItemType Directory -Force $work | Out-Null
 $env:XMESH_HOME = Join-Path $work "home é"
 
-$install = Start-Process -FilePath $Setup -ArgumentList "/S" -Wait -PassThru
-if ($install.ExitCode -ne 0) { throw "the setup failed ($($install.ExitCode))" }
+# A folder holding something else is refused, its file untouched. /D= comes last and takes no quotes
+$other = Join-Path $work "other é"
+New-Item -ItemType Directory -Force $other | Out-Null
+Set-Content -Path (Join-Path $other "keep.txt") -Value "not of xmesh"
+$refused = Start-Process -FilePath $Setup -ArgumentList "/S", "/D=$other" -Wait -PassThru
+if ($refused.ExitCode -ne 2) { throw "a folder in use was not refused ($($refused.ExitCode))" }
+if ((Test-Path (Join-Path $other "xmesh.exe")) -or (Test-Path $keys[1])) { throw "installed over a folder in use" }
+if (-not (Test-Path (Join-Path $other "keep.txt"))) { throw "the refused setup removed a file" }
+
+Install "/S"
 $exe = Join-Path $folder "xmesh.exe"
 if (-not (Test-Path $exe)) { throw "not installed: $exe" }
 if (-not (Test-Path (Join-Path $folder "licenses\THIRD_PARTY.txt"))) { throw "no licences installed" }
@@ -85,13 +108,27 @@ if ($window.HasExited) { throw "the window closed by itself ($($window.ExitCode)
 Stop-Process -Id $window.Id -Force
 $window.WaitForExit()
 
-# The uninstaller runs from a copy of itself and returns at once: the folder is waited for
-Start-Process -FilePath (Join-Path $folder "uninstall.exe") -ArgumentList "/S" -Wait
-for ($i = 0; $i -lt 60 -and (Test-Path $folder); ++$i) { Start-Sleep -Seconds 1 }
-$left = @($folder, $menu) + $keys | Where-Object { Test-Path $_ }
+# The files added to the folder of the program stay, and they only
+$mine = (Join-Path $folder "mine.txt"), (Join-Path $folder "platforms\mine é.txt")
+$mine | ForEach-Object { Set-Content -Path $_ -Value "not of xmesh" }
+Uninstall $folder
+$kept = @(Get-ChildItem $folder -Recurse -Force -File | ForEach-Object FullName)
+if ((($kept | Sort-Object) -join '|') -ne (($mine | Sort-Object) -join '|')) {
+    throw "after the uninstall the folder should hold $($mine -join ', '), it holds $($kept -join ', ')"
+}
+$left = @($menu) + $keys | Where-Object { Test-Path $_ }
 if ($left) { throw "left after the uninstall: $($left -join ', ')" }
-& netsh advfirewall firewall show rule name=xmesh | Out-Null
-if ($LASTEXITCODE -eq 0) { throw "the firewall rule is left after the uninstall" }
+Remove-Item -Recurse -Force $folder
+
+# A folder chosen with /D=, then an update without it: the same folder, and nothing left of it
+$own = Join-Path $work "own é"
+Install "/S", "/D=$own"
+Install "/S"
+if (-not (Test-Path (Join-Path $own "xmesh.exe")) -or (Test-Path $folder)) { throw "the update left its folder" }
+Uninstall $own
+for ($i = 0; $i -lt 30 -and (Test-Path $own); ++$i) { Start-Sleep -Seconds 1 }
+$left = @($own, $folder, $menu) + $keys | Where-Object { Test-Path $_ }
+if ($left) { throw "left after the uninstall: $($left -join ', ')" }
 
 # ===== Zip =====
 $unpacked = Join-Path $work "zip é"

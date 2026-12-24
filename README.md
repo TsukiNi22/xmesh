@@ -128,6 +128,8 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash
 
 The firewall rule opens TCP 47290 on private and domain networks, for `xmesh serve`. Projects stay in `%LOCALAPPDATA%\xmesh` after an uninstall.
 
+`/D=<folder>` installs into another, empty folder. The uninstaller removes only its own files.
+
 > [!NOTE]
 > Nothing is signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
 

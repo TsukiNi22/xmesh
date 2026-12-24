@@ -18,6 +18,7 @@ BUILD="$ROOT/build-win"
 DIST="$ROOT/dist/xmesh-windows-x64"
 ZIP="$ROOT/dist/xmesh-windows-x64.zip"
 SETUP="$ROOT/dist/xmesh-windows-x64-setup.exe"
+UNINSTALL_LIST="$ROOT/dist/xmesh-uninstall.nsh" # beside the bundle, not in it
 OBJDUMP="${OBJDUMP:-x86_64-w64-mingw32-objdump}"
 STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
 MAKENSIS="${MAKENSIS:-makensis}" # (mingw32-nsis)
@@ -141,7 +142,14 @@ if [[ "$INSTALLER" -eq 1 ]]; then
     # shellcheck disable=SC2016 # ${TARGET} is read as written in CMakeLists.txt
     VERSION="$(sed -n 's/^project(${TARGET} VERSION \([0-9.]*\) .*/\1/p' "$ROOT/CMakeLists.txt")"
     [[ -n "$VERSION" ]] || die "version not found in CMakeLists.txt"
+    # The uninstaller removes these files only, then the folders left empty, the deepest first
+    # shellcheck disable=SC2016 # $INSTDIR is read by NSIS
+    {
+        find "$DIST" -type f -printf '%P\n' | LC_ALL=C sort | sed 's|/|\\|g; s|.*|Delete "$INSTDIR\\&"|'
+        find "$DIST" -mindepth 1 -type d -printf '%P\n' | LC_ALL=C sort -r | sed 's|/|\\|g; s|.*|RMDir "$INSTDIR\\&"|'
+    } > "$UNINSTALL_LIST"
     # shellcheck disable=SC2086 # MAKENSIS may be a command with its arguments (a wrapper)
-    $MAKENSIS -V2 -DVERSION="$VERSION" -DSOURCE="$DIST" -DOUTFILE="$SETUP" "$ROOT/packaging/windows/xmesh.nsi"
+    $MAKENSIS -V2 -DVERSION="$VERSION" -DSOURCE="$DIST" -DUNINSTALL_LIST="$UNINSTALL_LIST" -DOUTFILE="$SETUP" \
+        "$ROOT/packaging/windows/xmesh.nsi"
     echo "bundle_windows: $SETUP ($(du -h "$SETUP" | cut -f1))"
 fi
