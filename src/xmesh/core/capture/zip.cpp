@@ -226,6 +226,7 @@ _nodiscard std::vector<xmesh::capture::ZipEntry> xmesh::capture::read_zip(const 
 
     const std::string central = read_at(stream, start, length);
     std::size_t at = 0;
+    std::uint64_t total = 0; // stored entries: together never more than the archive
 
     for (std::uint32_t i = 0; i < count; ++i) {
         if (get(central, at, 4) != CENTRAL) fail(utils::exception::InternalCode::Codec, "zip: central directory");
@@ -247,6 +248,8 @@ _nodiscard std::vector<xmesh::capture::ZipEntry> xmesh::capture::read_zip(const 
         if (!xmesh::capture::safe_name(entry.name) || !names.insert(entry.name).second)
             fail(utils::exception::InternalCode::Codec, "zip: unsafe or repeated name " + entry.name);
         if (entry.header + 30 + entry.size > size) fail(utils::exception::InternalCode::Codec, "zip: entry out of the file");
+        total += entry.size;
+        if (total > size) fail(utils::exception::InternalCode::Codec, "zip: entries share their content");
         entries.push_back(std::move(entry));
     }
     return entries;

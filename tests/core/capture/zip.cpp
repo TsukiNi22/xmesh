@@ -87,6 +87,24 @@ TEST(Zip, DamagedContentIsRefused) {
     EXPECT_FALSE(std::filesystem::exists(folder / "back.txt"));
 }
 
+TEST(Zip, EntriesSharingTheirContentAreRefused) {
+    const tests::tools::TempDir folder;
+
+    tests::tools::put(folder / "a.txt", std::string(1000, 'x'));
+    tests::tools::put(folder / "b.txt", "");
+    xmesh::capture::write_zip(folder / "out.zip", {{"a.txt", folder / "a.txt"}, {"b.txt", folder / "b.txt"}});
+
+    std::string archive = tests::tools::content(folder / "out.zip");
+    const std::size_t first = archive.find("PK\x01\x02");
+    const std::size_t second = archive.find("PK\x01\x02", first + 4);
+
+    ASSERT_NE(second, std::string::npos);
+    archive.replace(second + 16, 12, archive, first + 16, 12); // crc and both sizes
+    archive.replace(second + 42, 4, archive, first + 42, 4); // where the content is
+    tests::tools::put(folder / "out.zip", archive);
+    EXPECT_EQ(tests::tools::code_of([&] {(void)xmesh::capture::read_zip(folder / "out.zip");}), utils::exception::InternalCode::Codec);
+}
+
 TEST(Zip, NotAnArchive) {
     const tests::tools::TempDir folder;
 
