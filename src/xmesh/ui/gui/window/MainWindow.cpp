@@ -188,8 +188,8 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     column->addWidget(this->_edit);
     this->_compare = this->comparePanel_();
     column->addWidget(this->_compare);
-    this->_export = this->exportPanel_();
-    column->addWidget(this->_export);
+    this->_exportPanel = this->exportPanel_();
+    column->addWidget(this->_exportPanel);
     this->_delete = x::ui::make_button(this->tr_("project.delete"), x::ui::ButtonKind::Danger);
     QObject::connect(this->_delete, &QPushButton::clicked, this, [this]() {this->remove_();});
     column->addWidget(this->_delete);
@@ -297,7 +297,7 @@ void xmesh::ui::MainWindow::state_(void)
     this->_new->setEnabled(!running);
     this->_capture->setEnabled(open && !running);
     this->_scale->setEnabled(open && !here);
-    this->_export->setEnabled(open && this->_built && !here);
+    this->_exportPanel->setEnabled(open && this->_built && !here);
     this->_measure->setEnabled(open && this->_built && !here);
     this->_edit->setEnabled(open && this->_built && !running); // one task at a time
     this->_compare->setEnabled(open && this->_built && !running);

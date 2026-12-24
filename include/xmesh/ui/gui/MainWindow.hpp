@@ -79,7 +79,7 @@ class MainWindow: public QMainWindow {
         QPushButton* _cancel = nullptr;
         QWidget* _capture = nullptr; // buttons of the photos and the model
         QWidget* _scale = nullptr;
-        QWidget* _export = nullptr;
+        QWidget* _exportPanel = nullptr;
         QPushButton* _delete = nullptr;
         QPushButton* _new = nullptr;
 

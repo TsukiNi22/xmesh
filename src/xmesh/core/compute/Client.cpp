@@ -195,8 +195,9 @@ void xmesh::compute::Client::connect(const xmesh::compute::Target& target)
                 opened->set_value(std::move(connected));
             },
             [opened](const std::string& error) {
-                opened->set_exception(std::make_exception_ptr(utils::exception::ErrorException(
-                    utils::exception::InternalCode::SocketInit, error)));
+                // the exception can't be copied: thrown, then kept
+                try {throw utils::exception::ErrorException(utils::exception::InternalCode::SocketInit, error);}
+                catch (...) {opened->set_exception(std::current_exception());}
             });
     });
     if (socket.wait_for(options.timeout + 5s) != std::future_status::ready)
