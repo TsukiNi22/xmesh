@@ -23,10 +23,12 @@ File Description:
 #include "xmesh/core/compute/Node.hpp"
 #include "x/security/pairing/code.hpp"
 #include "x/net/socket/interfaces.hpp"
+#include "x/net/socket/IpAddress.hpp"
 #include "x/security/tls/Context.hpp"
 #include "x/net/http/WebSocket.hpp"
 #include "x/app/paths/files.hpp"
 #include "x/app/system.hpp"
+#include <iostream>
 #include <utility>
 
 static constexpr std::chrono::seconds REQUEST_TIMEOUT{60}; // a piece over a slow network
@@ -121,6 +123,8 @@ void xmesh::compute::Node::start(x::net::Handler pages)
     this->_server->listen(server, std::make_shared<x::security::Context>(x::security::Context::server(this->_certificate.identity())));
     // After the listen: a second node on the same folder stops there and removes nothing
     this->_uploads.clear();
+    // Before the queue: a job of a device removed while the node was stopped never starts
+    this->cancelGone_();
 
     (void)this->_loop.every(std::chrono::seconds(1), [this]() {
         (void)this->_code.refresh();
@@ -158,33 +162,63 @@ void xmesh::compute::Node::forget_(const std::shared_ptr<Peer> peer)
     if (this->_peers.erase(peer) != 0) this->post_(peer, [](xmesh::compute::Session& session) {session.closed();});
 }
 
+_nodiscard std::optional<std::size_t> xmesh::compute::link_to_close(const std::vector<xmesh::compute::UnpairedLink>& links,
+    const std::string& address, const std::size_t total, const std::size_t perAddress)
+{
+    // Every peer of a tunnel or a proxy comes from a loopback address: a count per address would be one for all
+    const std::optional<x::net::IpAddress> parsed = x::net::IpAddress::parse(address);
+    const bool shared = parsed && parsed->isLoopback();
+    std::optional<std::size_t> oldest;
+    std::optional<std::size_t> same; // oldest of this address
+    std::size_t here = 0;
+
+    for (std::size_t i = 0; i < links.size(); ++i) {
+        if (!oldest || links[i].arrival < links[*oldest].arrival) oldest = i;
+        if (links[i].address != address) continue;
+        ++here;
+        if (!same || links[i].arrival < links[*same].arrival) same = i;
+    }
+    if (!shared && here >= perAddress) return same;
+    if (links.size() >= total) return oldest;
+    return std::nullopt;
+}
+
 void xmesh::compute::Node::room_(const std::string& address)
 {
-    std::shared_ptr<Peer> oldest;
-    std::shared_ptr<Peer> same; // oldest of this address
-    std::size_t all = 0;
-    std::size_t here = 0;
+    std::vector<std::shared_ptr<Peer>> peers;
+    std::vector<xmesh::compute::UnpairedLink> links;
 
     // A link that waits for the local yes gave the code: never closed here
     for (const std::shared_ptr<Peer>& peer: this->_peers) {
         if (peer->paired || peer->waiting) continue;
-        ++all;
-        if (!oldest || peer->arrival < oldest->arrival) oldest = peer;
-        if (peer->address != address) continue;
-        ++here;
-        if (!same || peer->arrival < same->arrival) same = peer;
+        peers.push_back(peer);
+        links.push_back({peer->address, peer->arrival});
     }
 
     // The new one gets in: the oldest of its address or of all leaves
-    const std::shared_ptr<Peer> gone = here >= this->_options.unpairedPerAddress ? same
-        : all >= this->_options.unpaired ? oldest : nullptr;
+    const std::optional<std::size_t> found = xmesh::compute::link_to_close(links, address, this->_options.unpaired,
+        this->_options.unpairedPerAddress);
 
-    if (!gone) return;
+    if (!found) return;
 
+    const std::shared_ptr<Peer> gone = peers[*found];
     const std::shared_ptr<x::net::WebSocket> socket = gone->socket.lock();
 
     this->forget_(gone);
     if (socket) socket->abort();
+}
+
+void xmesh::compute::Node::cancelGone_(void)
+{
+    // A running one is stopped as by the cancel of its owner
+    for (const std::string& id: xmesh::compute::jobs_without_device(this->_queue.jobs(), this->_registry.devices())) {
+        // Removed meanwhile, or the list not written (cancelled in memory all the same): the next ones still are
+        try {
+            this->_queue.cancel(id);
+        } catch (const utils::exception::IException& e) {
+            std::cerr << e.formated() << std::endl;
+        }
+    }
 }
 
 void xmesh::compute::Node::reload_(void)
@@ -206,6 +240,7 @@ void xmesh::compute::Node::reload_(void)
         this->_tokens.review([this](const std::string& device, bool& trusted) {
             return xmesh::compute::still_admitted(this->_registry.find(device), trusted);
         });
+        this->cancelGone_();
     });
     for (const std::shared_ptr<Peer>& peer: this->_peers)
         this->post_(peer, [](xmesh::compute::Session& session) {session.review();});

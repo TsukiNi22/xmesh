@@ -39,7 +39,9 @@ File Description:
     #include <x/net/loop/Loop.hpp>                   // x::net::Loop
     #include <filesystem>                            // std::filesystem
     #include <functional>                            // std::function
+    #include <optional>                              // std::optional
     #include <cstdint>                               // std::uint16_t, std::uint64_t
+    #include <cstddef>                               // std::size_t
     #include <chrono>                                // std::chrono::milliseconds
     #include <memory>                                // std::unique_ptr, std::shared_ptr
     #include <string>                                // std::string
@@ -57,7 +59,13 @@ struct NodeOptions {
     bool confirm = true; // a device not trusted yet also needs a local yes
     std::chrono::milliseconds pairing{30000}; // a link not paired by then is closed, the wait for the local yes not counted
     std::size_t unpaired = 16; // links not paired yet at once, the oldest one closed beyond
-    std::size_t unpairedPerAddress = 4; // the same for one address
+    std::size_t unpairedPerAddress = 4; // the same for one address, not for a loopback one (tunnel, proxy: everyone)
+};
+
+// A link not paired yet, as the choice of the one to close sees it
+struct UnpairedLink {
+    std::string address;
+    std::uint64_t arrival = 0; // the lowest is the oldest
 };
 
 //----------------------------------------------------------------//
@@ -98,6 +106,7 @@ class Node {
         void deliver_(const std::shared_ptr<Peer>& peer, std::string data, const bool binary);
         void forget_(const std::shared_ptr<Peer> peer); // out of the node, its session closed. By value: may be in _peers
         void room_(const std::string& address); // for one more link of this address
+        void cancelGone_(void); // jobs of a removed or banned device. On the worker, or before the threads start
         void reload_(void); // devices changed by another process (revoke, trust)
 
     public:
@@ -129,6 +138,9 @@ class Node {
 /* PROTOTYPE */
 // The folder of a node below the data folder of the application, shared with the `devices` command
 _nodiscard inline std::filesystem::path node_folder(const std::filesystem::path& data) {return data / "node";};
+// Index of the link to close so one more of this address fits, nullopt: there is room
+_nodiscard std::optional<std::size_t> link_to_close(const std::vector<xmesh::compute::UnpairedLink>& links, const std::string& address,
+    const std::size_t total, const std::size_t perAddress);
 
 } // namespace end
 

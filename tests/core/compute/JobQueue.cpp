@@ -27,6 +27,7 @@ File Description:
 #include <stop_token>
 #include <string>
 #include <vector>
+#include <tuple>
 
 /* ------------------------------ Fixture ----------------------------- */
 class JobQueueTest: public ::testing::Test {
@@ -58,6 +59,28 @@ class JobQueueTest: public ::testing::Test {
 };
 
 /* ----------------------------- JobQueue ----------------------------- */
+TEST(JobQueue, JobsWithoutDevice) {
+    using State = xmesh::compute::QueueState;
+    std::vector<x::security::Device> devices(2);
+    std::vector<xmesh::compute::QueuedJob> jobs;
+
+    devices[0].id = "kept";
+    devices[1].id = "banned";
+    devices[1].banned = true;
+    for (const auto &[id, owner, state]: std::vector<std::tuple<std::string, std::string, State>>{
+        {"a", "kept", State::Waiting}, {"b", "banned", State::Waiting}, {"c", "removed", State::Running},
+        {"d", "removed", State::Done}, {"e", "", State::Waiting},
+    }) {
+        xmesh::compute::QueuedJob& job = jobs.emplace_back();
+
+        job.id = id;
+        job.owner = owner;
+        job.state = state;
+    }
+
+    EXPECT_EQ(xmesh::compute::jobs_without_device(jobs, devices), (std::vector<std::string>{"b", "c"}));
+}
+
 TEST_F(JobQueueTest, BuiltInTurn) {
     xmesh::compute::JobQueue queue(this->_folder / "queue", this->builder_());
     std::vector<std::string> states;

@@ -159,6 +159,14 @@ TEST_F(SessionTest, ANameCannotDriveTheTerminal) {
     EXPECT_EQ(this->_askedName, "Ph[2Jone");
 }
 
+TEST_F(SessionTest, NoQuestionWithoutTheCode) {
+    this->_auth.configure({});
+    this->hello_();
+    this->auth_("000-000-000");
+    EXPECT_FALSE(this->_asked);
+    EXPECT_TRUE(this->_closed);
+}
+
 TEST_F(SessionTest, RefusedOnTheNode) {
     this->_auth.configure({});
     this->pair_();

@@ -22,21 +22,22 @@ File Description:
     //----------------------------------------------------------------//
     /* INCLUDE */
     #define _Attribute
-    #include <utils/utils.hpp>               // _nodiscard
-    #include "x/app/settings/access.hpp"     // x::app::Value
-    #include "UploadStore.hpp"               // xmesh::compute::UploadStore
-    #include <condition_variable>            // std::condition_variable_any
-    #include <string_view>                   // std::string_view
-    #include <stop_token>                    // std::stop_token, std::stop_source
-    #include <filesystem>                    // std::filesystem::path
-    #include <functional>                    // std::function
-    #include <optional>                      // std::optional
-    #include <cstdint>                       // std::uint64_t
-    #include <string>                        // std::string
-    #include <thread>                        // std::jthread
-    #include <vector>                        // std::vector
-    #include <mutex>                         // std::mutex
-    #include <array>                         // std::array
+    #include <utils/utils.hpp>                       // _nodiscard
+    #include "x/app/settings/access.hpp"             // x::app::Value
+    #include "UploadStore.hpp"                       // xmesh::compute::UploadStore
+    #include <x/security/pairing/DeviceRegistry.hpp> // x::security::Device
+    #include <condition_variable>                    // std::condition_variable_any
+    #include <string_view>                           // std::string_view
+    #include <stop_token>                            // std::stop_token, std::stop_source
+    #include <filesystem>                            // std::filesystem::path
+    #include <functional>                            // std::function
+    #include <optional>                              // std::optional
+    #include <cstdint>                               // std::uint64_t
+    #include <string>                                // std::string
+    #include <thread>                                // std::jthread
+    #include <vector>                                // std::vector
+    #include <mutex>                                 // std::mutex
+    #include <array>                                 // std::array
 
 namespace xmesh::compute { // namespace start
 
@@ -135,6 +136,9 @@ class JobQueue {
 /* PROTOTYPE */
 _nodiscard inline std::string_view state_name(const xmesh::compute::QueueState state) {return xmesh::compute::STATE_NAMES[static_cast<std::size_t>(state)];};
 _nodiscard x::app::Value job_json(const xmesh::compute::QueuedJob& job); // without the owner
+// Ids of the waiting and running jobs whose device is removed or banned. No owner: of this machine, kept
+_nodiscard std::vector<std::string> jobs_without_device(const std::vector<xmesh::compute::QueuedJob>& jobs,
+    const std::vector<x::security::Device>& devices);
 // The complete upload becomes a waiting job. Throws InvalidArgument, Codec: see UploadStore::finish
 _nodiscard xmesh::compute::QueuedJob submit_upload(xmesh::compute::UploadStore& uploads, xmesh::compute::JobQueue& queue,
     std::string_view id, std::string_view owner);

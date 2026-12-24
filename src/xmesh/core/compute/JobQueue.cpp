@@ -64,6 +64,21 @@ _nodiscard x::app::Value xmesh::compute::job_json(const xmesh::compute::QueuedJo
     };
 }
 
+_nodiscard std::vector<std::string> xmesh::compute::jobs_without_device(const std::vector<xmesh::compute::QueuedJob>& jobs,
+    const std::vector<x::security::Device>& devices)
+{
+    std::vector<std::string> ids;
+
+    for (const xmesh::compute::QueuedJob& job: jobs) {
+        if (job.owner.empty()) continue;
+        if (job.state != xmesh::compute::QueueState::Waiting && job.state != xmesh::compute::QueueState::Running) continue;
+        if (std::none_of(devices.begin(), devices.end(),
+            [&job](const x::security::Device& device) {return device.id == job.owner && !device.banned;}))
+            ids.push_back(job.id);
+    }
+    return ids;
+}
+
 xmesh::compute::JobQueue::JobQueue(std::filesystem::path folder, xmesh::compute::Builder builder)
 : _folder{std::move(folder)}, _builder{std::move(builder)}
 {

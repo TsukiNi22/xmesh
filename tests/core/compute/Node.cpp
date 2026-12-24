@@ -175,11 +175,41 @@ static x::net::Response no_page(const x::net::Request&)
 }
 
 /* ------------------------------- Node ------------------------------- */
+TEST(Node, RoomForOneMoreLink) {
+    std::vector<xmesh::compute::UnpairedLink> links = {{"192.0.2.9", 1}, {"192.0.2.7", 3}, {"192.0.2.7", 2}};
+
+    EXPECT_EQ(xmesh::compute::link_to_close(links, "192.0.2.7", 16, 4), std::nullopt);
+    // The oldest of the address, then the oldest of all
+    EXPECT_EQ(xmesh::compute::link_to_close(links, "192.0.2.7", 16, 2), std::optional<std::size_t>{2});
+    EXPECT_EQ(xmesh::compute::link_to_close(links, "192.0.2.8", 3, 2), std::optional<std::size_t>{0});
+    // A loopback address has no count of its own
+    for (const char* loopback: {"127.0.0.1", "::1"}) {
+        links = {{loopback, 2}, {loopback, 1}, {loopback, 3}};
+        EXPECT_EQ(xmesh::compute::link_to_close(links, loopback, 16, 2), std::nullopt);
+        EXPECT_EQ(xmesh::compute::link_to_close(links, loopback, 3, 2), std::optional<std::size_t>{1});
+    }
+}
+
+TEST(Node, JobOfAnUnknownDeviceIsNotRun) {
+    tests::tools::TempDir folder;
+    xmesh::compute::Node node(local_options(folder / "node"), no_build);
+    const std::filesystem::path capture = folder / "capture.xcap";
+
+    tests::tools::put(capture, "capture");
+
+    const xmesh::compute::QueuedJob job = node.queue().submit("gone", "a", capture);
+
+    node.start(no_page);
+    ASSERT_NE(node.queue().find(job.id), std::nullopt);
+    EXPECT_EQ(node.queue().find(job.id)->state, xmesh::compute::QueueState::Cancelled);
+}
+
 TEST(Node, PairsWhileOtherLinksWait) {
     tests::tools::TempDir folder;
     xmesh::compute::NodeOptions options = local_options(folder / "node");
 
     options.pairing = 8s;
+    options.unpaired = 4;
 
     xmesh::compute::Node node(options, no_build);
 
@@ -191,16 +221,16 @@ TEST(Node, PairsWhileOtherLinksWait) {
 
     Links silent;
 
-    for (std::size_t i = 0; i < 3 * options.unpairedPerAddress; ++i) (void)silent.open(*target);
-    // Only the newest ones of the address are kept
-    EXPECT_TRUE(silent.closedAtLeast(2 * options.unpairedPerAddress, 5s));
+    for (std::size_t i = 0; i < 3 * options.unpaired; ++i) (void)silent.open(*target);
+    // Only the newest ones are kept
+    EXPECT_TRUE(silent.closedAtLeast(2 * options.unpaired, 5s));
 
     xmesh::compute::Client client(folder / "known.json", "test");
 
     client.connect(*target);
     EXPECT_TRUE(client.jobs().is_array());
     // The others are closed by the delay, the paired one stays
-    EXPECT_TRUE(silent.closedAtLeast(3 * options.unpairedPerAddress, 20s));
+    EXPECT_TRUE(silent.closedAtLeast(3 * options.unpaired, 20s));
     std::this_thread::sleep_for(options.pairing);
     EXPECT_TRUE(client.jobs().is_array());
 }
