@@ -51,13 +51,14 @@ class SessionTest: public ::testing::Test {
         std::string _binary;
         bool _closed = false;
         bool _asked = false;
+        std::string _askedName;
         xmesh::compute::Session _session{
             {_auth, _registry, _uploads, _queue, _tokens, "node"},
             {
                 [this](const std::string& text) {this->_sent.push_back(x::app::Value::parse(text));},
                 [this](const std::string& data) {this->_binary += data;},
                 [this] {this->_closed = true;},
-                [this](const x::security::Device&) {this->_asked = true;},
+                [this](const x::security::Device& device) {this->_asked = true; this->_askedName = device.name;},
             },
             "192.0.2.1",
         };
@@ -148,6 +149,14 @@ TEST_F(SessionTest, AcceptedOnTheNode) {
     this->_session.decide(true);
     EXPECT_EQ(this->last_().value("t", ""), "welcome");
     EXPECT_TRUE(this->_session.ready());
+}
+
+TEST_F(SessionTest, ANameCannotDriveTheTerminal) {
+    this->_auth.configure({});
+    this->say_({{"t", "hello"}, {"device", ""}, {"name", "Ph\x1b[2Jone\r\n"}, {"kind", "apk"}, {"os", "Android"}, // xstyle: ignore LU-ANSI - test data: what a hostile client sends
+        {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}});
+    this->auth_(this->_code.display());
+    EXPECT_EQ(this->_askedName, "Ph[2Jone");
 }
 
 TEST_F(SessionTest, RefusedOnTheNode) {

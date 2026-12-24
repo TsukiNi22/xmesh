@@ -24,11 +24,21 @@ File Description:
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/Session.hpp"
 #include "x/security/crypto/bytes.hpp"
+#include <algorithm>
 #include <utility>
 
 [[noreturn]] static void refuse(const utils::exception::InternalCode code, const std::string& reason)
 {
     throw utils::exception::ErrorException(code, reason);
+}
+
+// A word of the client, shown on the terminal of this computer: no control character
+_nodiscard static std::string label(const x::app::Value& message, const char* key, const std::size_t limit)
+{
+    std::string text = message.value(key, "").substr(0, limit);
+
+    std::erase_if(text, [](const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;});
+    return text;
 }
 
 xmesh::compute::Session::Session(xmesh::compute::Services services, xmesh::compute::Channel channel, std::string address)
@@ -119,9 +129,9 @@ void xmesh::compute::Session::hello_(const x::app::Value& message)
 
     this->_attempt = x::security::AuthAttempt{x::security::HostAuth::nonce(), *nonce, device, this->_address};
     this->_device = this->_services.registry.find(device).value_or(x::security::Device{});
-    this->_device.name = message.value("name", "").substr(0, 64);
-    this->_device.kind = message.value("kind", "").substr(0, 8);
-    this->_device.os = message.value("os", "").substr(0, 32);
+    this->_device.name = label(message, "name", 64);
+    this->_device.kind = label(message, "kind", 8);
+    this->_device.os = label(message, "os", 32);
     this->_device.address = this->_address;
 
     x::app::Value challenge = this->_services.auth.challenge(*this->_attempt, xmesh::compute::PROTOCOL);
