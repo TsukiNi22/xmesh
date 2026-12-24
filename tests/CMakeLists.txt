@@ -3,7 +3,7 @@ set(TARGET unit_tests)
 # =========================
 # Compilateur & Standard
 # =========================
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}) # TARGET destination
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}) # TARGET destination
 
 # =========================
 # Requirement
