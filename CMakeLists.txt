@@ -214,6 +214,11 @@ endif()
 
 add_library(${TARGET}_lib STATIC ${SRC_SHARED})
 add_executable(${TARGET} ${SRC})
+if(WIN32)
+    enable_language(RC)
+    configure_file(cmake/windows/xmesh.rc.in xmesh.rc @ONLY) # icon, manifest (UTF-8), version
+    target_sources(${TARGET} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/xmesh.rc)
+endif()
 
 include(${libx_CMAKE_DIR}/XBuildTypes.cmake)
 x_web_pack(${TARGET} FOLDER ${CMAKE_SOURCE_DIR}/web NAME xmesh) # 3D viewer of the web interface
