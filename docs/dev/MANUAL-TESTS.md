@@ -16,8 +16,14 @@ What no unit test covers. None was done yet.
 - Stop `xmesh send` with Ctrl+C during the upload: no `.part` file stays on the node
 - Upload a capture of several GB while a second client lists the jobs: answers stay immediate
 - Stop `serve` during a job, start it again: the job goes on
-- `serve`: a new device is asked on the terminal (y accepts, Enter or 60 s of silence refuses), a second `send` without `--code` is not asked again\n- `serve` while a question is open: a second device is refused; without a terminal (`serve < /dev/null`): every new device is refused\n- `serve --no-confirm`: the code alone; `devices revoke <id>` closes its access
-- Web page of the node in a browser: pair, send a `.xcap`, show and download the model
+- `serve`: a new device is asked on the terminal (y accepts, Enter or 60 s of silence refuses), a second `send` without `--code` is not asked again
+- `serve` while a question is open: a second device is refused; without a terminal (`serve < /dev/null`): every new device is refused
+- `serve --no-confirm`: the code alone; `devices revoke <id>` closes its access
+- Web page of the node in a browser: pair, send a `.xcap`, show and download the model; typing the code again asks again on the terminal
+
+## Marker scale
+- Print `xmesh marker` at 100 %: the check bar is 150 mm on the ruler
+- Scan in soft light, then in dim light: the marker is found, a second known length matches the tape
 
 ## Turntable, merge and cleanup
 - Turntable scan of a small object, masks with and without the empty shot: the object alone is rebuilt
@@ -26,7 +32,7 @@ What no unit test covers. None was done yet.
 
 ## Android
 - Turntable mode: empty shot first, one photo every 1.5 s while the object turns
-- Build the APK with `build_apk.sh android/app.conf`, run `android/check.sh`
+- Install the APK built by CI (needs the keystore secrets)
 - Scan an object, then a room: coverage and blur guide, indicator visible while capturing
 - Leave with the back gesture: keep, delete or continue
 - Deny the camera permission
