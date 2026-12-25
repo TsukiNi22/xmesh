@@ -199,6 +199,7 @@ android/check.sh                        # Java of the Android app
 
 ### Pre-Release (unstable)
 Tag `vX.Y.Z-pre`, or `[build]` in the commit message.
+`[windows]` in the commit message builds and tests the packages and the APK, nothing is published.
 
 ### Release (stable)
 Tag `vX.Y.Z`.

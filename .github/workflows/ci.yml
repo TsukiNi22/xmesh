@@ -31,11 +31,13 @@ jobs:
 
   # RPM on Fedora, DEB on Debian, Arch on Arch, each installed in a clean container; on Windows the setup is installed,
   # run and uninstalled: nothing is published otherwise
+  # [windows] in the commit message builds and tests them all and the APK, nothing is published
   packages:
     needs: [decide, tests]
-    if: needs.decide.outputs.build == 'true'
+    if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
     uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
     with:
+      publish: ${{ needs.decide.outputs.build == 'true' }}
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XMESH_STABLE_RELEASE
       dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel opencv-devel
@@ -82,7 +84,7 @@ jobs:
   # ARCore is given to the libx Android shell by the AARS key of android/app.conf
   android:
     needs: [decide, packages]
-    if: needs.decide.outputs.build == 'true'
+    if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
     runs-on: ubuntu-latest
     env:
       KEYSTORE: ${{ secrets.XMESH_ANDROID_KEYSTORE }} # base64 of the keystore (PKCS12), alias xmesh
