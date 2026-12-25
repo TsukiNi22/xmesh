@@ -87,7 +87,9 @@ struct Workspace {
 struct Toolbox {
     std::map<std::string, std::string> programs; // <name, path>, absent = looked up in PATH
     bool renamedOptions = true; // COLMAP 3.13 or later: FeatureExtraction.* instead of SiftExtraction.*
-    std::vector<std::string> splatArguments; // of brush: {dataset}, {folder}, {steps}
+    // Of brush: {dataset}, {folder}, {steps}. It must leave {folder}/splat.ply. Older releases name the step count --total-steps
+    std::vector<std::string> splatArguments = {"{dataset}", "--total-train-iters", "{steps}", "--export-every", "{steps}",
+        "--export-path", "{folder}", "--export-name", "splat.ply"};
 
     _nodiscard inline std::string program(const std::string& name) const {return this->programs.contains(name) ? this->programs.at(name) : name;};
 };

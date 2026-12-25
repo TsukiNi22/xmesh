@@ -25,6 +25,7 @@ File Description:
     #include <utils/utils.hpp>           // _nodiscard
     #include "x/app/settings/Schema.hpp" // x::app::Schema
     #include "x/app/paths/Paths.hpp"     // x::app::Paths
+    #include "../recon/Engine.hpp"       // xmesh::recon::Toolbox
     #include <filesystem>                // std::filesystem::path
     #include <string>                    // std::string
     #include <vector>                    // std::vector
@@ -47,9 +48,7 @@ struct Settings {
     std::string meshroom;
     std::string brush;
     std::string ffmpeg;
-    // The program must leave {folder}/splat.ply. Older releases of Brush name the step count --total-steps
-    std::vector<std::string> splatArguments = {"{dataset}", "--total-train-iters", "{steps}", "--export-every", "{steps}",
-        "--export-path", "{folder}", "--export-name", "splat.ply"};
+    std::vector<std::string> splatArguments = xmesh::recon::Toolbox{}.splatArguments;
 
     /* files and interfaces */
     std::string projects; // empty: the data folder
