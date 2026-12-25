@@ -20,9 +20,11 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/recon/Pipeline.hpp"
+#include "xmesh/core/project/job.hpp"
 #include "x/app/job/Job.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -52,12 +54,12 @@ class PipelineTest: public ::testing::Test {
                 if (step.name != this->_silent) tests::tools::put(step.output, "done");
                 return 0;
             };
-            x::app::Job job("test", [&](x::app::JobControl& control) {
+            const std::unique_ptr<x::app::Job> job = xmesh::project::make_job("test", [&](x::app::JobControl& control) {
                 (void)xmesh::recon::run_steps(this->steps_(), inputs, control, [this](std::string_view text) {this->_log += text;}, runner);
             }, this->_folder / "checkpoint.json");
 
-            job.run();
-            return job.status();
+            job->run();
+            return job->status();
         };
 };
 
