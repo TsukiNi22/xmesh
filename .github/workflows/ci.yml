@@ -92,7 +92,7 @@ jobs:
 
   # ARCore is given to the libx Android shell by the AARS key of android/app.conf
   android:
-    needs: [decide, packages]
+    needs: [decide, tests]
     if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
     runs-on: ubuntu-latest
     env:
