@@ -26,7 +26,7 @@ File Description:
     #include <x/security/pairing/DeviceRegistry.hpp> // x::security::Device
     #include <string_view>                           // std::string_view
     #include <functional>                            // std::function
-    #include <stop_token>                            // std::stop_token
+    #include <optional>                              // std::optional
     #include <cstdint>                               // std::uint8_t
     #include <chrono>                                // std::chrono::milliseconds, seconds
     #include <memory>                                // std::shared_ptr
@@ -54,9 +54,6 @@ enum class Answer: std::uint8_t {
 // Must not block its caller: `answer` may be called later from any thread
 using Approve = std::function<void(const x::security::Device& device,
     std::function<void(const xmesh::compute::Answer)> answer)>;
-// Appends what was typed within `wait`, false: the input ended
-using Typed = std::function<bool(std::string& out, const std::chrono::milliseconds wait)>;
-using Echo = std::function<void(std::string_view bytes)>;
 
 //----------------------------------------------------------------//
 /* CLASS */
@@ -78,9 +75,12 @@ class Gate {
 
 //----------------------------------------------------------------//
 /* PROTOTYPE */
-// The line typed at a y/N question, on a raw input which does not echo. No when `stop` is asked
-_nodiscard xmesh::compute::Answer read_answer(const xmesh::compute::Typed& typed, const xmesh::compute::Echo& echo,
-    const std::chrono::milliseconds limit, const std::stop_token& stop);
+// What x::term::ask_yes gave, nullopt: not answered in time or at all
+_nodiscard inline xmesh::compute::Answer answer_of(const std::optional<bool> typed)
+{
+    if (!typed) return xmesh::compute::Answer::Silent;
+    return *typed ? xmesh::compute::Answer::Yes : xmesh::compute::Answer::No;
+}
 // What the refused device is told. Empty for Yes
 _nodiscard std::string_view refusal(const xmesh::compute::Answer answer);
 

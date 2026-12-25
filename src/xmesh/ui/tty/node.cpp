@@ -50,30 +50,14 @@ _nodiscard static std::string named(const x::security::Device& device)
     return "\"" + device.name + "\" (" + device.os + ") at " + device.address;
 }
 
-// Asked on this terminal, which is one. Throws CliTTY: it cannot be read
-_nodiscard static xmesh::compute::Answer ask_terminal(const x::security::Device& device, const std::stop_token& stop)
+// Asked on this terminal, which is one
+_nodiscard static xmesh::compute::Answer ask_terminal(const x::security::Device& device)
 {
-    x::term::RawConsole console;
-    std::string before;
+    const std::string question = "\r\nnew device " + named(device) + " gave the code. Accept it? ("
+        + std::to_string(XMESH_APPROVAL_WAIT.count()) + " s)";
+    const xmesh::compute::Answer answer = xmesh::compute::answer_of(x::term::ask_yes(question, XMESH_APPROVAL_WAIT));
 
-    // What was typed before the question never answers it
-    do {
-        before.clear();
-        if (!console.read(before, std::chrono::milliseconds(0))) return xmesh::compute::Answer::No;
-    } while (!before.empty());
-    console.write("\r\nnew device " + named(device) + " gave the code. Accept it? [y/N] ("
-        + std::to_string(XMESH_APPROVAL_WAIT.count()) + " s) ");
-
-    const xmesh::compute::Typed typed = [&console](std::string& out, const std::chrono::milliseconds wait) {
-        if (!console.read(out, wait)) return false;
-        if (out.find('\x03') == std::string::npos) return true;
-        (void)std::raise(SIGINT); // Ctrl+C is no signal in raw mode
-        return false;
-    };
-    const xmesh::compute::Answer answer = xmesh::compute::read_answer(typed,
-        [&console](std::string_view bytes) {console.write(bytes);}, XMESH_APPROVAL_WAIT, stop);
-
-    console.write(answer == xmesh::compute::Answer::Yes ? "\r\naccepted\r\n" : "\r\nrefused\r\n");
+    std::cerr << (answer == xmesh::compute::Answer::Yes ? "accepted" : "refused") << std::endl;
     return answer;
 }
 
@@ -171,14 +155,7 @@ int xmesh::ui::run_node(const xmesh::project::Context& context, const xmesh::com
             continue;
         }
 
-        xmesh::compute::Answer answer = xmesh::compute::Answer::Nobody;
-
-        try {
-            answer = ask_terminal(next->device, interrupt.token());
-        } catch (const utils::exception::IException& e) {
-            std::cerr << e.formated() << std::endl;
-        }
-        next->answer(answer);
+        next->answer(ask_terminal(next->device));
 
         const std::lock_guard guard(lock);
 

@@ -172,7 +172,7 @@ xmesh serve                             # builds for a phone or another computer
 4. Soft light, sharp unburnt marker, nothing moving, same zoom, locked focus.
 5. Measure a second known length (A4 sheet): the only proof of scale.
 
-`serve` shows a pairing code. A new device also needs a `y` on that terminal within 60 s.
+`serve` shows a pairing code. A device typing it also needs a `y` on that terminal within 60 s.
 `--no-confirm` accepts the code alone.
 
 | Command | Opens |

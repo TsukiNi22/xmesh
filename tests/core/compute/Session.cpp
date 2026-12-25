@@ -20,6 +20,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "x/security/pairing/PairingCode.hpp"
+#include "x/security/pairing/ClientAuth.hpp"
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/Session.hpp"
 #include "x/security/crypto/bytes.hpp"
@@ -61,6 +62,25 @@ class SessionTest: public ::testing::Test {
                 [this](const x::security::Device& device) {this->_asked = true; this->_askedName = device.name;},
             },
             "192.0.2.1",
+        };
+
+        // Another connection to the same node
+        struct Visit {
+            std::vector<x::app::Value> sent;
+            bool asked = false;
+            xmesh::compute::Session session;
+
+            explicit Visit(xmesh::compute::Services services)
+            : session{services,
+                {
+                    [this](const std::string& text) {this->sent.push_back(x::app::Value::parse(text));},
+                    [](const std::string&) {},
+                    [] {},
+                    [this](const x::security::Device&) {this->asked = true;},
+                },
+                "192.0.2.1"}
+            { /* Nothing */ };
+            void say(const x::app::Value& message) {this->session.onText(message.dump());};
         };
 
         void SetUp(void) override
@@ -195,34 +215,46 @@ TEST_F(SessionTest, RefusedWithNoOneToAsk) {
     EXPECT_TRUE(this->_registry.devices().empty());
 }
 
-TEST_F(SessionTest, AnAcceptedDeviceIsNotAskedAgain) {
+TEST_F(SessionTest, AnAcceptedDeviceOpensWithItsSecretWithoutAQuestion) {
+    x::security::ClientAuth first{xmesh::compute::APP, x::security::Bytes(32, 'f'), x::security::Argon2Cost{1024, 1, 1}};
+
     this->_auth.configure({});
-    this->pair_();
+    this->say_({{"t", "hello"}, {"device", ""}, {"name", "Phone"}, {"kind", "tty"}, {"os", "desktop"},
+        {"nonce", x::security::to_hex(first.nonce())}});
+
+    std::optional<x::app::Value> answer = first.answer(this->last_(), this->_code.display(), "", true);
+
+    ASSERT_TRUE(answer);
+    (*answer)["t"] = "auth";
+    this->say_(*answer);
     this->_session.decide(xmesh::compute::Answer::Yes);
 
     const std::string device = this->last_().at("device").value("id", "");
+    const std::string secret = this->last_().at("device").value("secret", "");
 
     ASSERT_TRUE(this->_registry.find(device));
     EXPECT_TRUE(this->_registry.find(device)->trusted);
 
-    bool asked = false;
-    std::vector<x::app::Value> sent;
-    xmesh::compute::Session again{
-        {this->_auth, this->_registry, this->_uploads, this->_queue, this->_tokens, "node"},
-        {
-            [&sent](const std::string& text) {sent.push_back(x::app::Value::parse(text));},
-            [](const std::string&) {},
-            [] {},
-            [&asked](const x::security::Device&) {asked = true;},
-        },
-        "192.0.2.1",
-    };
+    x::security::ClientAuth second{xmesh::compute::APP, x::security::Bytes(32, 'f')};
+    Visit again{{this->_auth, this->_registry, this->_uploads, this->_queue, this->_tokens, "node"}};
 
-    again.onText(x::app::Value({{"t", "hello"}, {"device", device}, {"name", "Phone"}, {"kind", "apk"}, {"os", "Android"},
-        {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}}).dump());
-    again.onText(x::app::Value({{"t", "auth"}, {"method", "code"}, {"code", this->_code.display()}, {"remember", false}}).dump());
-    EXPECT_TRUE(again.ready());
-    EXPECT_FALSE(asked);
+    again.say({{"t", "hello"}, {"device", device}, {"name", "Phone"}, {"kind", "tty"}, {"os", "desktop"},
+        {"nonce", x::security::to_hex(second.nonce())}});
+    answer = second.answer(again.sent.back(), "", secret, false);
+    ASSERT_TRUE(answer);
+    (*answer)["t"] = "auth";
+    again.say(*answer);
+    EXPECT_TRUE(again.session.ready());
+    EXPECT_FALSE(again.asked);
+
+    // A typed code is asked again, whoever types it
+    Visit typed{{this->_auth, this->_registry, this->_uploads, this->_queue, this->_tokens, "node"}};
+
+    typed.say({{"t", "hello"}, {"device", device}, {"name", "Phone"}, {"kind", "web"}, {"os", "Android"},
+        {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}});
+    typed.say({{"t", "auth"}, {"method", "code"}, {"code", this->_code.display()}, {"remember", false}});
+    EXPECT_TRUE(typed.asked);
+    EXPECT_FALSE(typed.session.ready());
 }
 
 // --no-confirm: the policy of the fixture

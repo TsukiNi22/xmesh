@@ -82,7 +82,7 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setFlag("no-gpu", {"", "", "no-gpu", ""}, {}, "build: run on the processor only");
     parser.setFlag("force", {"f", "", "force", ""}, {}, "export, send, jobs: replace the files that exist, masks: compute them again");
     parser.setFlag("yes", {"y", "", "yes", ""}, {}, "delete: do not ask");
-    parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a device that is not trusted also needs a yes here (the default)");
+    parser.setFlag("confirm", {"", "", "confirm", ""}, {}, "serve: a typed pairing code also needs a yes here (the default)");
     parser.setFlag("no-confirm", {"", "", "no-confirm", ""}, {}, "serve: the pairing code alone is enough");
     x::app::add_common_flags(parser, x::app::CommonFlag::Tty | x::app::CommonFlag::Gui | x::app::CommonFlag::Web | x::app::CommonFlag::Json
         | x::app::CommonFlag::Doctor | x::app::CommonFlag::Completion | x::app::CommonFlag::Version);

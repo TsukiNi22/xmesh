@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real scale: phone positions far from the others are left out of the fit
 - Printed markers: used when seen well on 4 photos or more; a photo that does not agree with the others is not used
 - Comparison of two scaled scans: tells their size difference, neither is resized
-- Compute link: a new device needs a yes on the terminal of `serve` by default; refused after 60 s, without a terminal or while another one waits; an accepted device is not asked again
+- Compute link: a new device needs a yes on the terminal of `serve` by default; refused after 60 s, without a terminal or while another one waits; an accepted device opens with its secret without a question, a typed code is asked again
 - Compute link: tighter limits until a link is paired; open links and waiting jobs follow the changes of `xmesh devices`
 - Compute link: a cut WebSocket upload (CLI, web) is removed and starts over
 - Compute link: the phone resumes a cut upload for 1 hour

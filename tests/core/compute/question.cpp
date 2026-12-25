@@ -22,70 +22,14 @@ File Description:
 #include "xmesh/core/compute/question.hpp"
 #include <gtest/gtest.h>
 #include <functional>
-#include <chrono>
-#include <string>
-#include <thread>
+#include <optional>
 #include <vector>
 
-using namespace std::chrono_literals;
-
-// The answer to what is typed at once, then nothing more
-static xmesh::compute::Answer typing(const std::string& keys, const std::chrono::milliseconds limit = 5s, std::string* echoed = nullptr)
-{
-    std::string left = keys;
-
-    return xmesh::compute::read_answer(
-        [&left](std::string& out, const std::chrono::milliseconds wait) {
-            if (left.empty()) std::this_thread::sleep_for(wait);
-            out += left;
-            left.clear();
-            return true;
-        },
-        [echoed](std::string_view bytes) {if (echoed) *echoed += bytes;},
-        limit, {});
-}
-
 /* ------------------------------ question ---------------------------- */
-TEST(Question, OnlyYesAccepts) {
-    EXPECT_EQ(typing("y\r"), xmesh::compute::Answer::Yes);
-    EXPECT_EQ(typing("YES\n"), xmesh::compute::Answer::Yes);
-    EXPECT_EQ(typing("n\r"), xmesh::compute::Answer::No);
-    EXPECT_EQ(typing("yeah\r"), xmesh::compute::Answer::No);
-}
-
-TEST(Question, EnterAloneRefuses) {
-    EXPECT_EQ(typing("\r"), xmesh::compute::Answer::No);
-}
-
-TEST(Question, TheLineCanBeCorrected) {
-    std::string echoed;
-
-    EXPECT_EQ(typing("n\x7Fy\r", 5s, &echoed), xmesh::compute::Answer::Yes);
-    EXPECT_EQ(echoed, "n\b \by");
-}
-
-TEST(Question, SilenceRefuses) {
-    EXPECT_EQ(typing("", 50ms), xmesh::compute::Answer::Silent);
-    EXPECT_EQ(typing("y", 50ms), xmesh::compute::Answer::Silent); // no Enter
-}
-
-TEST(Question, TheEndOfTheInputRefuses) {
-    const xmesh::compute::Answer answer = xmesh::compute::read_answer(
-        [](std::string&, const std::chrono::milliseconds) {return false;}, [](std::string_view) {}, 5s, {});
-
-    EXPECT_EQ(answer, xmesh::compute::Answer::No);
-}
-
-TEST(Question, AStopRefuses) {
-    std::stop_source source;
-
-    (void)source.request_stop();
-
-    const xmesh::compute::Answer answer = xmesh::compute::read_answer(
-        [](std::string& out, const std::chrono::milliseconds) {out += "y\r"; return true;}, [](std::string_view) {}, 5s,
-        source.get_token());
-
-    EXPECT_EQ(answer, xmesh::compute::Answer::No);
+TEST(Question, OnlyATypedYesAccepts) {
+    EXPECT_EQ(xmesh::compute::answer_of(true), xmesh::compute::Answer::Yes);
+    EXPECT_EQ(xmesh::compute::answer_of(false), xmesh::compute::Answer::No);
+    EXPECT_EQ(xmesh::compute::answer_of(std::nullopt), xmesh::compute::Answer::Silent);
 }
 
 /* -------------------------------- Gate ------------------------------ */
