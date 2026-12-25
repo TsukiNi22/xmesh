@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## v1.2.0 - 2026-12-23
+## v1.2.0 - 2026-12-25
 ### Added
 - `xmesh serve --no-confirm`: the pairing code alone is enough
 - Floor plan of a scanned room, as SVG or PDF at a round scale (`xmesh plan`, terminal menu, Qt window, web viewer)
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compute link: a cut WebSocket upload (CLI, web) is removed and starts over
 - Compute link: the phone resumes a cut upload for 1 hour
 - Compute link: models and logs are fetched by pieces of 1 MiB (`?offset=`, `X-File-Size`)
-- Requires libx 0.7: its worker thread, SHA-256, async routes and pinned connection
+- Requires libx 0.8: its worker thread, SHA-256, async routes and pinned connection
 - Printed markers: read by a task with progress and cancel (window, web, terminal); reading the photos takes longer
 - Android app: a scanned code reaches the web page without passing by its address
 
