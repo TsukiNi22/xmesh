@@ -34,15 +34,15 @@ static void near(const xmesh::geometry::Vec3& a, const xmesh::geometry::Vec3& b)
 
 /* ------------------------------- Vec3 ------------------------------- */
 TEST(Vec3, Products) {
-    EXPECT_DOUBLE_EQ(dot({1, 2, 3}, {4, 5, 6}), 32.0);
-    near(cross({1, 0, 0}, {0, 1, 0}), {0, 0, 1});
+    EXPECT_DOUBLE_EQ(xmesh::geometry::dot({1, 2, 3}, {4, 5, 6}), 32.0);
+    near(xmesh::geometry::cross({1, 0, 0}, {0, 1, 0}), {0, 0, 1});
     EXPECT_DOUBLE_EQ((xmesh::geometry::Vec3{3, 4, 0}.length()), 5.0);
     EXPECT_DOUBLE_EQ((xmesh::geometry::Vec3{1, 2, 3}.at(2)), 3.0);
 }
 
 TEST(Vec3, NormalizedNullStaysNull) {
-    near(normalized({0, 0, 0}), {0, 0, 0});
-    near(normalized({0, 0, 5}), {0, 0, 1});
+    near(xmesh::geometry::normalized({0, 0, 0}), {0, 0, 0});
+    near(xmesh::geometry::normalized({0, 0, 5}), {0, 0, 1});
 }
 
 /* ------------------------------- Mat3 ------------------------------- */
