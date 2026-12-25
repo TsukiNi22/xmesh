@@ -46,5 +46,7 @@ TEST(Parse, Refusals) {
         EXPECT_EQ(tests::tools::code_of([text] {(void)xmesh::app::parse_length(text);}), utils::exception::InternalCode::InvalidArgument) << text;
     for (const char* text: {"1,2", "1,2,3,4", "a,b,c", ""})
         EXPECT_EQ(tests::tools::code_of([text] {(void)xmesh::app::parse_point(text);}), utils::exception::InternalCode::InvalidArgument) << text;
-    EXPECT_EQ(tests::tools::code_of([] {(void)xmesh::app::parse_segments("0,0,0:1,0,0");}), utils::exception::InternalCode::InvalidArgument);
+    for (const char* text: {"0,0,0:1,0,0", ""})
+        EXPECT_EQ(tests::tools::code_of([text] {(void)xmesh::app::parse_segments(text);}), utils::exception::InternalCode::InvalidArgument) << text;
+    EXPECT_EQ(tests::tools::code_of([] {(void)xmesh::app::parse_points("");}), utils::exception::InternalCode::InvalidArgument);
 }

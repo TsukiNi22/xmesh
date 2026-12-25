@@ -21,6 +21,7 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/app/parse.hpp"
+#include "x/app/text.hpp"
 #include <charconv>
 #include <string>
 #include <cmath>
@@ -39,18 +40,11 @@ static double number(std::string_view text)
     return value;
 }
 
-static std::vector<std::string_view> split(std::string_view text, const char separator)
+// An empty text is one empty part, refused by its reader
+static std::vector<std::string_view> parts_of(std::string_view text, const char separator)
 {
-    std::vector<std::string_view> parts;
-
-    while (true) {
-        const std::size_t end = text.find(separator);
-
-        parts.push_back(text.substr(0, end));
-        if (end == std::string_view::npos) break;
-        text.remove_prefix(end + 1);
-    }
-    return parts;
+    if (text.empty()) return {text};
+    return x::app::split(text, separator);
 }
 
 _nodiscard double xmesh::app::parse_length(std::string_view text)
@@ -70,7 +64,7 @@ _nodiscard double xmesh::app::parse_length(std::string_view text)
 
 _nodiscard xmesh::geometry::Vec3 xmesh::app::parse_point(std::string_view text)
 {
-    const std::vector<std::string_view> parts = split(text, ',');
+    const std::vector<std::string_view> parts = parts_of(text, ',');
 
     if (parts.size() != 3) refuse("a point is x,y,z", text);
     return {number(parts[0]), number(parts[1]), number(parts[2])};
@@ -80,7 +74,7 @@ _nodiscard std::vector<xmesh::geometry::Vec3> xmesh::app::parse_points(std::stri
 {
     std::vector<xmesh::geometry::Vec3> points;
 
-    for (const std::string_view part: split(text, ';'))
+    for (const std::string_view part: parts_of(text, ';'))
         points.push_back(xmesh::app::parse_point(part));
     return points;
 }
@@ -89,8 +83,8 @@ _nodiscard std::vector<xmesh::scale::Segment> xmesh::app::parse_segments(std::st
 {
     std::vector<xmesh::scale::Segment> segments;
 
-    for (const std::string_view part: split(text, ';')) {
-        const std::vector<std::string_view> fields = split(part, ':');
+    for (const std::string_view part: parts_of(text, ';')) {
+        const std::vector<std::string_view> fields = parts_of(part, ':');
 
         if (fields.size() != 3) refuse("a segment is x,y,z:x,y,z:length", part);
         segments.push_back({xmesh::app::parse_point(fields[0]), xmesh::app::parse_point(fields[1]), xmesh::app::parse_length(fields[2])});

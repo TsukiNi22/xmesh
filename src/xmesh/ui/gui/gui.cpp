@@ -20,20 +20,16 @@ File Description:
 #define _Attribute
 #include <utils/utils.hpp>
 #include "xmesh/ui/gui/MainWindow.hpp"
+#include "x/app/environment.hpp"
 #include "x/ui/widgets/keyboard.hpp"
 #include "xmesh/ui/gui/gui.hpp"
 #include "x/ui/theme/Theme.hpp"
 #include <QSurfaceFormat>
 #include <QApplication>
-#include <cstdlib>
 
-_nodiscard bool xmesh::ui::gui_available(void)
+_nodiscard bool xmesh::ui::gui_available(void) // xstyle: ignore CPP-SINGLE-STATEMENT (variant of this build)
 {
-    #if defined(_WIN32)
-        return true;
-    #else
-        return std::getenv("DISPLAY") != nullptr || std::getenv("WAYLAND_DISPLAY") != nullptr;
-    #endif
+    return x::app::has_display();
 }
 
 int xmesh::ui::run_gui(xmesh::project::Context& context, const std::string& project)
