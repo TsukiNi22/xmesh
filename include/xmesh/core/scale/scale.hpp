@@ -27,6 +27,8 @@ File Description:
     #include "../recon/sparse.hpp"    // xmesh::recon::View
     #include <string_view>            // std::string_view
     #include <filesystem>             // std::filesystem::path
+    #include <functional>             // std::function
+    #include <stop_token>             // std::stop_token
     #include <optional>               // std::optional
     #include <cstddef>                // std::size_t
     #include <string>                 // std::string
@@ -35,6 +37,10 @@ File Description:
     #include <map>                    // std::map
 
 namespace xmesh::scale { // namespace start
+
+//----------------------------------------------------------------//
+/* TYPEDEF */
+using Progress = std::function<void(std::size_t done, std::size_t total)>; // photos read
 
 //----------------------------------------------------------------//
 /* ENUM */
@@ -83,9 +89,11 @@ _nodiscard std::optional<xmesh::scale::Estimate> from_segments(std::span<const x
 _nodiscard std::vector<xmesh::scale::Segment> reference_segments(std::span<const xmesh::geometry::Vec3> corners,
     const xmesh::scale::Reference& reference);
 
-// Sides of the markers seen on 2 photos or more, `size` in metres
+// Sides of the markers seen on 2 photos or more, `size` in metres. About a second a photo of 3200 px:
+// `progress` is told before each one, a stop requested gives no segment
 _nodiscard std::vector<xmesh::scale::Segment> marker_segments(const std::vector<xmesh::recon::View>& views,
-    const std::filesystem::path& images, const double size);
+    const std::filesystem::path& images, const double size, const xmesh::scale::Progress& progress = {},
+    const std::stop_token& stop = {});
 
 // Model to the metric, gravity aligned world of ARCore. <image name, camera position>. nullopt: under 3 matches
 _nodiscard std::optional<std::pair<xmesh::geometry::Similarity, xmesh::scale::Estimate>> from_poses(

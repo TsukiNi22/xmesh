@@ -71,7 +71,7 @@ _nodiscard std::vector<xmesh::vision::Marker> xmesh::vision::find_markers(const 
     const cv::Mat grey = load(image, cv::IMREAD_GRAYSCALE);
     cv::aruco::DetectorParameters parameters;
 
-    parameters.cornerRefinementMethod = cv::aruco::CORNER_REFINE_SUBPIX;
+    parameters.cornerRefinementMethod = cv::aruco::CORNER_REFINE_APRILTAG;
 
     const cv::aruco::ArucoDetector detector(cv::aruco::getPredefinedDictionary(cv::aruco::DICT_4X4_50), parameters);
     std::vector<std::vector<cv::Point2f>> corners;
@@ -83,9 +83,8 @@ _nodiscard std::vector<xmesh::vision::Marker> xmesh::vision::find_markers(const 
         xmesh::vision::Marker marker;
 
         marker.id = ids[i];
-        // OpenCV puts the centre of the first pixel at 0, COLMAP at 0.5
         for (std::size_t c = 0; c < 4; ++c)
-            marker.corners[c] = {corners[i][c].x + 0.5, corners[i][c].y + 0.5};
+            marker.corners[c] = {corners[i][c].x, corners[i][c].y};
         markers.push_back(marker);
     }
     return markers;

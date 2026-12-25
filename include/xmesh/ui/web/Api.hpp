@@ -39,13 +39,13 @@ namespace xmesh::ui { // namespace start
 
 /*
  * No socket and no session here: the server checks who asks, then calls handle().
- * One task at a time (build, splats, cleanup, merge, comparison), its project cannot be rescaled meanwhile. Not thread safe
+ * One task at a time (build, splats, cleanup, merge, comparison, marker), its project cannot be rescaled meanwhile. Not thread safe
 */
 class Api {
     private:
         const xmesh::project::Context& _context;
         std::string _building; // project of _job
-        std::string _kind; // of _job: build, splats, clean, merge, compare
+        std::string _kind; // of _job: build, splats, clean, merge, compare, marker
         std::unique_ptr<x::app::Job> _job; // last: cancelled and joined first
 
         // ---------- Pre-Function -------- //

@@ -169,10 +169,18 @@ void xmesh::ui::MainWindow::apply_(void)
 {
     if (!this->_project) return;
 
+    // Reading the photos takes about a second each: a job, with its progress and its cancel
+    if (this->_method == "marker") {
+        if (this->_job) return this->say_(this->tr_("job.busy"), x::ui::Tone::Warn);
+        this->guard_([this]() {
+            this->start_(this->_project->name(), xmesh::project::make_marker_job(this->_project->folder(), this->_marker->value()),
+                [this]() {this->say_(this->tr_("scale.done"));});
+        });
+        return;
+    }
+
     this->guard_([this]() {
-        if (this->_method == "marker") {
-            xmesh::project::set_marker(*this->_project, this->_marker->value());
-        } else if (this->_method == "distance") {
+        if (this->_method == "distance") {
             if (this->_points.size() != 2) return;
 
             const xmesh::scale::Segment segment = {this->_points[0], this->_points[1], this->_length->value() / 100};

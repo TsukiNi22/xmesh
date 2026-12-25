@@ -59,6 +59,7 @@ static constexpr std::array TEXTS = {
     Entry{"splats.show", "Show splat points", "Voir les points des splats"},
     Entry{"splats.done", "Splats trained", "Splats entraînés"},
     Entry{"facts.splats", "Splats trained", "Splats entraînés"},
+    Entry{"job.busy", "Another task is running", "Une autre tâche est en cours"},
     Entry{"job.cancel", "Cancel", "Annuler"},
     Entry{"job.cancelled", "Cancelled", "Annulé"},
     Entry{"job.close", "A job is running. Cancel it and close?", "Une tâche est en cours. L'annuler et fermer ?"},

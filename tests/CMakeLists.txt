@@ -93,6 +93,10 @@ set(SRC
     ## Platform
     platform/camera.cpp
 )
+if(XMESH_WITH_OPENCV)
+    ## Core (sub-part: vision)
+    list(APPEND SRC core/vision/markers.cpp)
+endif()
 add_executable(${TARGET} ${SRC})
 
 # =========================
@@ -100,6 +104,10 @@ add_executable(${TARGET} ${SRC})
 # =========================
 target_include_directories(${TARGET} PRIVATE .)
 target_link_libraries(${TARGET} PRIVATE ${PROJECT_NAME}_front GTest::gtest GTest::gtest_main)
+if(XMESH_WITH_OPENCV)
+    target_include_directories(${TARGET} SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS}) # the tests render their photos
+    target_link_libraries(${TARGET} PRIVATE ${OpenCV_LIBS})
+endif()
 if(WIN32)
     target_link_options(${TARGET} PRIVATE -static-libgcc -static-libstdc++) # Qt stays in its dll
 endif()

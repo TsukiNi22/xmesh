@@ -52,6 +52,7 @@
         "scale.apply": { en: "Apply the scale", fr: "Appliquer l'échelle" },
         "scale.clear": { en: "Clear the points", fr: "Effacer les points" },
         "scale.done": { en: "Scale applied", fr: "Échelle appliquée" },
+        "marker.done": { en: "Scale applied", fr: "Échelle appliquée" },
         "measure": { en: "Measure", fr: "Mesurer" },
         "measure.hint": { en: "Click points of the model, in order around the surface: length, perimeter and area. One more point above it gives a height and a volume. Not a surveying tool: check what matters with a tape.", fr: "Cliquez des points du modèle, en faisant le tour de la surface : longueur, périmètre et aire. Un point de plus au-dessus donne une hauteur et un volume. Ce n'est pas un instrument de métrologie : vérifiez au mètre ce qui compte." },
         "measure.start": { en: "Measure points", fr: "Mesurer des points" },

@@ -38,6 +38,8 @@ _nodiscard bool run_build(const xmesh::project::Context& context, const xmesh::p
     const xmesh::project::Settings& settings);
 _nodiscard bool run_splats(const xmesh::project::Context& context, const xmesh::project::Project& project,
     const xmesh::project::Settings& settings);
+// Markers of the scene read in the photos, the scale follows. false: stopped or failed
+_nodiscard bool run_marker(const xmesh::project::Project& project, const double millimetres);
 // Takes photos with a camera ("" : the one of the settings, else the first), saying it records. Returns the number
 std::size_t run_capture(const xmesh::project::Context& context, const xmesh::project::Project& project, const std::string& device,
     const double interval, const std::size_t count);

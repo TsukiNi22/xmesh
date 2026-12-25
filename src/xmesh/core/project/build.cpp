@@ -34,6 +34,7 @@ File Description:
 #include "x/app/paths/files.hpp"
 #include "x/app/log/TextLog.hpp"
 #include <algorithm>
+#include <format>
 
 _nodiscard xmesh::recon::Toolbox xmesh::project::toolbox(const xmesh::project::Settings& settings)
 {
@@ -58,6 +59,15 @@ static bool sequential(const std::vector<std::string>& images)
         return name.size() > 10 && name.ends_with(".jpg") && name[name.size() - 10] == '_'
             && name.find_first_not_of("0123456789", name.size() - 9) == name.size() - 4;
     });
+}
+
+// Throws InvalidArgument: no side. Throws InvalidAction: built without OpenCV
+static void check_marker(const double millimetres)
+{
+    if (!(millimetres > 0))
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "marker side in millimetres, above 0");
+    if (!xmesh::vision::available())
+        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, "xmesh is built without OpenCV: markers are not read");
 }
 
 bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::project::Settings& settings,
@@ -135,7 +145,17 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
     project.document().save();
     if (!kept) {
         (void)std::filesystem::remove(project.splatFile()); // splats of other cameras would not fit
-        xmesh::project::orient(project);
+
+        const xmesh::scale::Progress read = [&control](const std::size_t done, const std::size_t total) {
+            control.progress(done, total, "markers");
+        };
+
+        // Stopped while the markers were read: the next build places the model again
+        if (!xmesh::project::orient(project, read, control.token())) {
+            project.document().set("build.frame", std::uint32_t{0});
+            project.document().save();
+            return false;
+        }
     }
     return true;
 }
@@ -168,14 +188,14 @@ bool xmesh::project::build_splats(xmesh::project::Project& project, const xmesh:
     return true;
 }
 
-void xmesh::project::orient(xmesh::project::Project& project)
+bool xmesh::project::orient(xmesh::project::Project& project, const xmesh::scale::Progress& progress, const std::stop_token& stop)
 {
     const xmesh::recon::Workspace space = project.workspace();
 
     // An engine with its own cameras: its model is shown as it is
     if (!std::filesystem::exists(space.text() / "images.txt")) {
         project.setTransform({}, {});
-        return;
+        return true;
     }
 
     const xmesh::capture::Capture capture = project.capture();
@@ -184,40 +204,59 @@ void xmesh::project::orient(xmesh::project::Project& project)
 
     if (poses) {
         project.setTransform(poses->first, poses->second);
-        return;
+        return true;
     }
 
     project.setTransform(xmesh::scale::upright(views), {});
 
     // A marker announced by the capture: its printed side is known
     x::app::Document declared(capture.folder / "scale.json");
-    if (!xmesh::vision::available() || !declared.load()) return;
+    if (!xmesh::vision::available() || !declared.load()) return true;
 
     const double size = declared.get("marker_mm", 0.0) / 1000.0;
-    if (!(size > 0)) return;
+    if (!(size > 0)) return true;
 
     // The markers are seen on the undistorted images, in the units of the model
-    const std::vector<xmesh::scale::Segment> segments = xmesh::scale::marker_segments(views, space.dense() / "images", size);
+    const std::vector<xmesh::scale::Segment> segments = xmesh::scale::marker_segments(views, space.dense() / "images", size,
+        progress, stop);
     std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(segments);
 
-    if (!estimate) return;
+    if (stop.stop_requested()) return false;
+    if (!estimate) return true;
     estimate->source = xmesh::scale::Source::Marker;
     project.setFactor(estimate->factor, *estimate);
+    return true;
 }
 
-void xmesh::project::set_marker(xmesh::project::Project& project, const double millimetres)
+bool xmesh::project::set_marker(xmesh::project::Project& project, const double millimetres, const xmesh::scale::Progress& progress,
+    const std::stop_token& stop)
 {
-    if (!(millimetres > 0))
-        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "marker side in millimetres, above 0");
-    if (!xmesh::vision::available())
-        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, "xmesh is built without OpenCV: markers are not read");
+    check_marker(millimetres);
 
     x::app::Document declared(project.captureFolder() / "scale.json");
 
     (void)declared.load();
     declared.set("marker_mm", millimetres);
     declared.save();
-    if (project.hasModel()) xmesh::project::orient(project);
+    return !project.hasModel() || xmesh::project::orient(project, progress, stop);
+}
+
+_nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_marker_job(const std::filesystem::path& folder, const double millimetres,
+    x::app::JobListener listener)
+{
+    // Refused now rather than in the job
+    check_marker(millimetres);
+
+    const std::shared_ptr<xmesh::project::Project> project = std::make_shared<xmesh::project::Project>(folder);
+    const x::app::JobWork work = [project, millimetres](x::app::JobControl& control) {
+        const xmesh::scale::Progress read = [&control](const std::size_t done, const std::size_t total) {
+            control.progress(done, total, std::format("markers, photo {}/{}", done + 1, total));
+        };
+
+        (void)xmesh::project::set_marker(*project, millimetres, read, control.token());
+    };
+
+    return std::make_unique<x::app::Job>("marker " + project->name(), work, std::filesystem::path{}, std::move(listener));
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_splat_job(const std::filesystem::path& folder,

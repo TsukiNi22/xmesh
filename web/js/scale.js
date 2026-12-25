@@ -115,8 +115,16 @@
             marker: () => ({ marker: Number($("side").value) }),
         }[state.method]();
 
-        state.current = await post("/api/scale", body);
+        const answer = await post("/api/scale", body);
+
         forget();
+        // Markers on a built model are read by a task: followed like the others
+        if (answer.kind) {
+            state.build = answer;
+            await app.follow();
+            return;
+        }
+        state.current = answer;
         x.toast(x.i18n.t("scale.done"), "ok");
         app.drawProject();
         await app.loadModel(false);

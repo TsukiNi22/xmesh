@@ -167,7 +167,8 @@ static int command_scale(const xmesh::app::Options& options, const xmesh::projec
     xmesh::project::Project project = opened(options, context, usage);
 
     if (options.marker) {
-        xmesh::project::set_marker(project, *options.marker);
+        if (!xmesh::ui::run_marker(project, *options.marker)) return KO;
+        project = xmesh::project::Project(project.folder()); // the job wrote it
     } else if (!options.distance.empty()) {
         (void)project.rescale(xmesh::app::parse_segments(options.distance), xmesh::scale::Source::Distance);
     } else if (!options.reference.empty() && !options.corners.empty()) {

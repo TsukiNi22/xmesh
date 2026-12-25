@@ -154,7 +154,19 @@ _nodiscard x::net::Response xmesh::ui::Api::scale_(const x::net::Request& reques
     if (!body.is_object()) return failure(400, "a JSON object is needed");
 
     if (body.contains("marker") && body["marker"].is_number()) {
-        xmesh::project::set_marker(project, body["marker"].get<double>());
+        const double side = body["marker"].get<double>();
+
+        if (!project.hasModel()) {
+            (void)xmesh::project::set_marker(project, side); // only declared: the next build reads it
+        } else {
+            // Reading the photos takes about a second each: a task, followed as a build is
+            if (this->busy_("")) return failure(409, "another task is running");
+            this->_job = xmesh::project::make_marker_job(project.folder(), side);
+            this->_building = project.name();
+            this->_kind = "marker";
+            this->_job->start();
+            return this->state_();
+        }
     } else if (body.contains("segments") && body["segments"].is_array()) {
         std::vector<xmesh::scale::Segment> segments;
 

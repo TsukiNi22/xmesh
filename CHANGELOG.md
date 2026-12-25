@@ -32,9 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compute link: the phone resumes a cut upload for 1 hour
 - Compute link: models and logs are fetched by pieces of 1 MiB (`?offset=`, `X-File-Size`)
 - Requires libx 0.7: its worker thread, SHA-256, async routes and pinned connection
+- Printed markers: read by a task with progress and cancel (window, web, terminal); reading the photos takes longer
 - Android app: a scanned code reaches the web page without passing by its address
 
 ### Fixed
+- Printed markers: sides no longer read too short on soft or bright photos
 - Compute node: hashing and file reads left the network loop (worker thread)
 - Compute node: HTTP requests of the API are answered off the network loop too
 - Compute node: digest advanced per piece, reads and queued bytes bounded

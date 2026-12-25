@@ -43,7 +43,7 @@ static bool follow(const std::function<std::unique_ptr<x::app::Job>(x::app::JobL
     const std::unique_ptr<x::app::Job> job = make(listener);
     const xmesh::ui::Interrupt interrupt;
 
-    std::cout << "log: " << log.string() << std::endl;
+    if (!log.empty()) std::cout << "log: " << log.string() << std::endl;
     job->start();
     while (job->status().state == x::app::JobState::Waiting || job->status().state == x::app::JobState::Running) {
         if (interrupt.asked()) job->cancel();
@@ -75,6 +75,13 @@ _nodiscard bool xmesh::ui::run_splats(const xmesh::project::Context& context, co
     return follow([&project, &settings](x::app::JobListener listener) {
         return xmesh::project::make_splat_job(project.folder(), settings, std::move(listener));
     }, project.logFile(), "train the splats again to start over");
+}
+
+_nodiscard bool xmesh::ui::run_marker(const xmesh::project::Project& project, const double millimetres)
+{
+    return follow([&project, millimetres](x::app::JobListener listener) {
+        return xmesh::project::make_marker_job(project.folder(), millimetres, std::move(listener));
+    }, {}, "the scale is unchanged");
 }
 
 std::size_t xmesh::ui::run_capture(const xmesh::project::Context& context, const xmesh::project::Project& project,
