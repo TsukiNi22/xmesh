@@ -30,11 +30,11 @@ File Description:
 #include "x/app/settings/Document.hpp"
 #include "xmesh/core/capture/zip.hpp"
 #include "xmesh/core/scale/scale.hpp"
+#include "xmesh/core/project/job.hpp"
 #include "xmesh/platform/machine.hpp"
 #include "x/app/paths/files.hpp"
 #include "x/app/log/TextLog.hpp"
 #include <algorithm>
-#include <stdexcept>
 #include <format>
 
 _nodiscard xmesh::recon::Toolbox xmesh::project::toolbox(const xmesh::project::Settings& settings)
@@ -343,15 +343,10 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_marker_job(const st
             control.progress(done, total, std::format("markers, photo {}/{}", done + 1, total));
         };
 
-        // A job shows what(), the message is in info()
-        try {
-            (void)xmesh::project::set_marker(*project, millimetres, read, control.token());
-        } catch (const utils::exception::IException& e) {
-            throw std::runtime_error(e.info()); // xstyle: ignore LU-EXCEPTION (x::app::Job reports what())
-        }
+        (void)xmesh::project::set_marker(*project, millimetres, read, control.token());
     };
 
-    return std::make_unique<x::app::Job>("marker " + project->name(), work, std::filesystem::path{}, std::move(listener));
+    return xmesh::project::make_job("marker " + project->name(), work, {}, std::move(listener));
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_splat_job(const std::filesystem::path& folder,
@@ -368,7 +363,7 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_splat_job(const std
         (void)xmesh::project::build_splats(*project, settings, control, output);
     };
 
-    return std::make_unique<x::app::Job>("splats " + project->name(), work, project->splatCheckpoint(), std::move(listener));
+    return xmesh::project::make_job("splats " + project->name(), work, project->splatCheckpoint(), std::move(listener));
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_build_job(const std::filesystem::path& folder,
@@ -385,5 +380,5 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_build_job(const std
         (void)xmesh::project::build_model(*project, settings, control, output);
     };
 
-    return std::make_unique<x::app::Job>("build " + project->name(), work, project->checkpointFile(), std::move(listener));
+    return xmesh::project::make_job("build " + project->name(), work, project->checkpointFile(), std::move(listener));
 }

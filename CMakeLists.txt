@@ -149,6 +149,7 @@ set(SRC_SHARED
     ## Core (sub-part: project)
     src/xmesh/core/project/settings.cpp
     src/xmesh/core/project/Project.cpp
+    src/xmesh/core/project/job.cpp
     src/xmesh/core/project/build.cpp
     src/xmesh/core/project/edit.cpp
     src/xmesh/core/project/compare.cpp

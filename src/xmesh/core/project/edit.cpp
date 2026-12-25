@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/mesh/decimate.hpp"
 #include "xmesh/core/project/edit.hpp"
 #include "xmesh/core/mesh/cleanup.hpp"
+#include "xmesh/core/project/job.hpp"
 #include "xmesh/core/mesh/merge.hpp"
 #include "xmesh/core/mesh/solid.hpp"
 #include <algorithm>
@@ -172,7 +173,7 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_clean_job(const std
         }, control.token());
     };
 
-    return std::make_unique<x::app::Job>("clean " + project->name(), work, std::filesystem::path{}, std::move(listener));
+    return xmesh::project::make_job("clean " + project->name(), work, {}, std::move(listener));
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_merge_job(const std::filesystem::path& folder, const std::filesystem::path& other,
@@ -186,5 +187,5 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_merge_job(const std
         control.progress(1, 1, "saved");
     };
 
-    return std::make_unique<x::app::Job>("merge " + added->name() + " into " + project->name(), work, std::filesystem::path{}, std::move(listener));
+    return xmesh::project::make_job("merge " + added->name() + " into " + project->name(), work, {}, std::move(listener));
 }

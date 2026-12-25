@@ -71,6 +71,7 @@ set(SRC
 
     ## Core (sub-part: project)
     core/project/Project.cpp
+    core/project/job.cpp
     core/project/build.cpp
     core/project/edit.cpp
     core/project/compare.cpp

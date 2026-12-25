@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/export/formats.hpp"
 #include "xmesh/core/scale/limits.hpp"
 #include "xmesh/core/project/edit.hpp"
+#include "xmesh/core/project/job.hpp"
 #include "xmesh/core/mesh/merge.hpp"
 #include "x/app/paths/files.hpp"
 #include <format>
@@ -145,6 +146,5 @@ _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_compare_job(const s
         control.progress(1, 1, "saved");
     };
 
-    return std::make_unique<x::app::Job>("compare " + second->name() + " with " + project->name(), work,
-        std::filesystem::path{}, std::move(listener));
+    return xmesh::project::make_job("compare " + second->name() + " with " + project->name(), work, {}, std::move(listener));
 }

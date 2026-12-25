@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/project/build.hpp"
 #include "xmesh/core/vision/vision.hpp"
 #include "xmesh/ui/gui/MainWindow.hpp"
+#include "xmesh/core/project/job.hpp"
 #include "xmesh/platform/camera.hpp"
 #include "x/ui/widgets/controls.hpp"
 #include <QStandardItemModel>
@@ -100,7 +101,7 @@ void xmesh::ui::MainWindow::import_(void)
             *report = xmesh::capture::import_media(sources, capture, video);
         };
 
-        this->start_(this->_project->name(), std::make_unique<x::app::Job>("import", std::move(work)), [this, report]() {
+        this->start_(this->_project->name(), xmesh::project::make_job("import", std::move(work)), [this, report]() {
             const std::string added = std::to_string(report->added);
             const std::string skipped = std::to_string(report->skipped.size());
             QString text = QString::fromStdString(this->_texts.get("capture.added", {{"n", added}}));
@@ -158,7 +159,7 @@ void xmesh::ui::MainWindow::record_(void)
             });
         };
 
-        this->start_(this->_project->name(), std::make_unique<x::app::Job>("record", std::move(work)), {});
+        this->start_(this->_project->name(), xmesh::project::make_job("record", std::move(work)), {});
     });
 }
 
