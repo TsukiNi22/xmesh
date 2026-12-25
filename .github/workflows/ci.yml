@@ -11,17 +11,17 @@ permissions:
 
 jobs:
   decide:
-    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.8.0
 
   lint:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.8.0
 
   tests:
     needs: decide
     if: needs.decide.outputs.ignore == 'false'
-    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.8.0
     with:
       dependencies: >-
         libx libx-db libx-as libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel
@@ -29,98 +29,54 @@ jobs:
       mingw-dependencies: >-
         mingw64-libx mingw64-libx-db json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
 
-  # The setup and the zip of Windows, cross built: every dll computed, an unresolved one fails (scripts/bundle_windows.sh)
-  windows-setup:
+  # RPM on Fedora, DEB on Debian, Arch on Arch, each installed in a clean container; on Windows the setup is installed,
+  # run and uninstalled: nothing is published otherwise
+  packages:
     needs: [decide, tests]
     if: needs.decide.outputs.build == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
-    container:
-      image: ghcr.io/tsukini22/mingw64-ci:latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 1
-
-      - name: Checkout the installer of libx
-        uses: actions/checkout@v5
-        with:
-          repository: TsukiNi22/libx
-          ref: v0.7.0
-          path: .libx
-
-      - name: Install the dependencies
-        run: >-
-          dnf install -y mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
-          mingw64-qt6-qtsvg mingw32-nsis zip
-
-      - name: Cache ccache
-        uses: actions/cache@v5
-        with:
-          path: /github/home/.cache/ccache
-          key: ccache-mingw64-setup-${{ hashFiles('**/*.cpp', '**/*.hpp', '**/CMakeLists.txt') }}
-          restore-keys: |
-            ccache-mingw64-setup-
-
-      - name: Build xmesh.exe (MinGW-w64)
-        run: |
-          set -euo pipefail
-          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
-          cmake --build build --target xmesh --parallel "$(nproc)"
-        timeout-minutes: 30
-
-      # install.ps1 of libx goes in the zip: the hub installs with it (xsuite.toml)
-      - name: Bundle the zip and the setup
-        run: bash scripts/bundle_windows.sh --no-build --installer .libx/ci/scripts/install.ps1
-
-      - name: Upload the setup and the zip
-        uses: actions/upload-artifact@v6
-        with:
-          name: compiled-packages-windows-files
-          path: |
-            dist/xmesh-windows-x64.zip
-            dist/xmesh-windows-x64-setup.exe
-          if-no-files-found: error
-          retention-days: 1
-
-  # Both on a real Windows: nothing is published (packages, release) unless they install, run and uninstall
-  smoke-windows:
-    needs: windows-setup
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 1
-
-      - name: Download the setup and the zip
-        uses: actions/download-artifact@v7
-        with:
-          name: compiled-packages-windows-files
-          path: dist
-
-      - name: Install, run, uninstall
-        shell: pwsh
-        run: >-
-          scripts/smoke_windows.ps1 -Setup "$PWD/dist/xmesh-windows-x64-setup.exe"
-          -Zip "$PWD/dist/xmesh-windows-x64.zip"
-        timeout-minutes: 10
-
-  packages:
-    needs: [decide, tests, smoke-windows]
-    if: needs.decide.outputs.build == 'true'
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
     with:
       stable: ${{ needs.decide.outputs.stable }}
       stable-option: XMESH_STABLE_RELEASE
       dependencies: libx libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel opencv-devel
+      debian-dependencies: libopencv-dev
+      arch-dependencies: opencv
       packages: xmesh
       mingw-packages: mingw64-xmesh
       mingw-dependencies: >-
-        mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase
+        mingw64-libx json-devel tomlplusplus-devel mingw64-openssl mingw64-qt6-qtbase mingw64-qt6-qtsvg
+      # install.ps1 of libx goes in the zip: the hub installs with it (xsuite.toml). The imageformats folder of Qt brings
+      # the JPEG plugin of the textures
+      windows-bundle: >-
+        xmesh.exe build/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md .libx/ci/scripts/install.ps1
+        /usr/x86_64-w64-mingw32/sys-root/mingw/lib/qt6/plugins/imageformats
+      windows-setup: |
+        name xmesh
+        icon cmake/windows/xmesh.ico
+        license LICENSE
+        shortcut xmesh|--gui
+        firewall TCP:47290
+      windows-smoke: |
+        $env:XMESH_HOME = Join-Path $env:RUNNER_TEMP 'xmesh home é'
+        foreach ($command in @('new smoke', 'show smoke', 'delete smoke --yes')) {
+            $arguments = $command -split ' '
+            & $env:SMOKE_EXE @arguments
+            if ($LASTEXITCODE -ne 0) { throw "xmesh $command failed ($LASTEXITCODE)" }
+        }
+        # Without OpenCV a marker is refused with its reason
+        $said = & $env:SMOKE_EXE marker 0 50 (Join-Path $env:RUNNER_TEMP 'marker.svg') 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0 -or $said -notmatch 'OpenCV') { throw "the marker was not refused with its reason: $said" }
+        # The compute node answers
+        $node = Start-Process -FilePath $env:SMOKE_EXE -ArgumentList 'serve', '--address', '127.0.0.1', '--port', '47291' -PassThru
+        $answer = $null
+        for ($i = 0; $i -lt 30 -and -not $answer -and -not $node.HasExited; ++$i) {
+            Start-Sleep -Seconds 1
+            try { $answer = Invoke-WebRequest 'https://127.0.0.1:47291/link.html' -SkipCertificateCheck -TimeoutSec 5 } catch { $answer = $null }
+        }
+        if (-not $node.HasExited) { Stop-Process -Id $node.Id -Force; $node.WaitForExit() }
+        if (-not $answer) { throw 'the compute node does not answer' }
+        $global:LASTEXITCODE = 0
+      windows-gui: "--gui"
     secrets: inherit
 
   # ARCore is given to the libx Android shell by the AARS key of android/app.conf
@@ -141,7 +97,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.7.0
+          ref: v0.8.0
           path: .libx
 
       - name: Test the Java of the application
@@ -173,13 +129,13 @@ jobs:
   release:
     needs: [packages, android]
     if: github.ref_type == 'tag'
-    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.8.0
     secrets:
       XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
 
   docs:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.7.0
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.8.0
     with:
       exclude: dev

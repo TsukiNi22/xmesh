@@ -62,7 +62,7 @@ Build requirements (only needed for the [Quick Setup 1](#quick-setup---1-all)):
 | clang | C++20 | `clang` | `clang` |
 | CMake | 3.20 | `cmake` | `cmake` |
 | libutils | 5.0 | `libutils-dev` | `libutils-dev` |
-| libx | 0.7 | `libx libx-ui-dev` | `libx libx-ui-dev` |
+| libx | 0.8 | `libx libx-ui-dev` | `libx libx-ui-dev` |
 | OpenSSL | 3 | `openssl-devel` | `libssl-dev` |
 | nlohmann/json | 3 | `json-devel` | `nlohmann-json3-dev` |
 | toml++ | 3 | `tomlplusplus-devel` | `libtomlplusplus-dev` |
@@ -129,7 +129,8 @@ wget -qO- https://raw.githubusercontent.com/TsukiNi22/xmesh/main/setup.sh | bash
 
 The firewall rule opens TCP 47290 on private and domain networks, for `xmesh serve`. Projects stay in `%LOCALAPPDATA%\xmesh` after an uninstall.
 
-`/D=<folder>` installs into another, empty folder. The uninstaller removes only its own files.
+`/D=<folder>` installs into another, empty folder. An update is refused while xmesh runs.
+The uninstaller removes only its own files.
 
 > [!NOTE]
 > Nothing is signed: SmartScreen warns on the first start (*More info*, then *Run anyway*).
@@ -139,7 +140,12 @@ The firewall rule opens TCP 47290 on private and domain networks, for `xmesh ser
 ```bash
 cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Optimized
 cmake --build build-win --parallel 4
-scripts/bundle_windows.sh --installer   # dist/: zip and setup (zip, mingw32-nsis, mingw64-qt6-qtsvg)
+
+# zip and setup with the scripts of a libx checkout (zip, mingw32-nsis, mingw64-qt6-qtsvg)
+export BUNDLE_QT_PLUGINS=imageformats/qjpeg.dll
+../libx/ci/scripts/bundle-windows.sh xmesh.exe build-win/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md
+../libx/ci/scripts/make-setup.sh --name xmesh --icon cmake/windows/xmesh.ico --license LICENSE \
+    --shortcut 'xmesh|--gui' --firewall TCP:47290 build-win/xmesh-windows-x64.zip
 ```
 
 **Limits on Windows:**

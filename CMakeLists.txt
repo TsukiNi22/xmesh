@@ -30,7 +30,7 @@ add_compile_definitions(XMESH_VERSION="${PROJECT_VERSION}")
 # =========================
 find_package(utils 5.0.0 CONFIG REQUIRED) # Check utils dependencies existance
 find_package(Threads REQUIRED)
-find_package(libx 0.7 CONFIG REQUIRED COMPONENTS app design security net term web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
+find_package(libx 0.8 CONFIG REQUIRED COMPONENTS app design security net term web OPTIONAL_COMPONENTS ui) # Shared parts of the x applications
 
 set(XMESH_WITH_GUI OFF)
 if(XMESH_GUI)
@@ -221,11 +221,11 @@ set(SRC_FRONT
 add_library(${TARGET}_core STATIC ${SRC_SHARED})
 add_library(${TARGET}_front STATIC ${SRC_FRONT})
 add_executable(${TARGET} ${SRC})
-if(WIN32)
-    enable_language(RC)
-    configure_file(cmake/windows/xmesh.rc.in xmesh.rc @ONLY) # icon, manifest (UTF-8), version
-    target_sources(${TARGET} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/xmesh.rc)
-endif()
+include(${libx_CMAKE_DIR}/XWindows.cmake)
+x_windows_resources(${TARGET} # icon, manifest (UTF-8), version, on Windows only
+    ICON cmake/windows/xmesh.ico
+    DESCRIPTION "Photos or a phone walk-through to a 3D file at real scale"
+)
 
 include(${libx_CMAKE_DIR}/XBuildTypes.cmake)
 x_web_pack(${TARGET} FOLDER ${CMAKE_SOURCE_DIR}/web NAME xmesh) # 3D viewer of the web interface
@@ -241,9 +241,15 @@ endif()
 # =========================
 # Release (build ...)
 # =========================
+include(ProcessorCount)
+ProcessorCount(CORES) # a build run from a target gets no --parallel of the one above
+if(CORES EQUAL 0)
+    set(CORES 1)
+endif()
+
 add_custom_target(release
     COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
-    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ${TARGET}
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ${TARGET} --parallel ${CORES}
     VERBATIM
 )
 
@@ -331,7 +337,7 @@ add_custom_target(get_unregistered_files
 # =========================
 add_custom_target(package_release
     COMMAND ${CMAKE_COMMAND} -S ${CMAKE_SOURCE_DIR} -B ${CMAKE_BINARY_DIR} -DCMAKE_BUILD_TYPE=Optimized
-    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target package
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target package --parallel ${CORES}
     VERBATIM
 )
 
