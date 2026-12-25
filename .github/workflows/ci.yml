@@ -52,6 +52,15 @@ jobs:
       windows-bundle: >-
         xmesh.exe build/xmesh-windows-x64.zip LICENSE THIRD_PARTY_NOTICES.md .libx/ci/scripts/install.ps1
         /usr/x86_64-w64-mingw32/sys-root/mingw/lib/qt6/plugins/imageformats
+      # On each Linux package installed: a project made and removed, the marker sheet written
+      install-check: |
+        xmesh --version
+        export XMESH_HOME="$(mktemp -d)/xmesh home é"
+        xmesh new smoke
+        xmesh show smoke
+        xmesh delete smoke --yes
+        xmesh marker 0 50 "$XMESH_HOME/marker.svg"
+        grep -q '<svg' "$XMESH_HOME/marker.svg"
       windows-setup: |
         name xmesh
         icon cmake/windows/xmesh.ico
