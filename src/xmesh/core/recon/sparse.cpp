@@ -127,10 +127,11 @@ _nodiscard std::vector<xmesh::recon::View> xmesh::recon::read_views(const std::f
 _nodiscard std::optional<xmesh::geometry::Vec3> xmesh::recon::triangulate(std::span<const xmesh::recon::Sight> sights)
 {
     // Least squares on the distances to the rays: sum(I - d d') x = sum(I - d d') o
-    xmesh::geometry::Mat3 a = {};
+    xmesh::geometry::Mat3 a;
     xmesh::geometry::Vec3 b;
 
     if (sights.size() < 2) return std::nullopt;
+    a.m = {}; // a sum: a Mat3 starts as the identity
     for (const xmesh::recon::Sight& sight: sights) {
         const xmesh::geometry::Vec3 d = sight.view->ray(sight.pixel[0], sight.pixel[1]);
         const xmesh::geometry::Vec3 o = sight.view->centre();
