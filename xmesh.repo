@@ -1,0 +1,6 @@
+[xmesh]
+name=xmesh repository
+baseurl=https://tsukini22.github.io/xmesh/fedora/$releasever/$basearch
+enabled=1
+gpgcheck=1
+gpgkey=https://tsukini22.github.io/xmesh/RPM-GPG-KEY-tsukini
