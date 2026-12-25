@@ -10,7 +10,8 @@
 > [!TIP]
 > Documentation [TsukiNi22/xmesh](https://tsukini22.github.io/xmesh/docs/) (v1.2.0).
 
-Turns photos or a phone walk-through into a 3D file at real scale.
+Turns photos or a phone walk-through into a 3D file in real units.
+Sizes come from a marker, object, distance or phone; accuracy not yet verified.
 
 > [!NOTE]
 > Early version: the author never ran the engines or the Android app yet ([spike](docs/dev/SPIKE.md)).
@@ -150,13 +151,20 @@ scripts/bundle_windows.sh --installer   # dist/: zip and setup (zip, mingw32-nsi
 xmesh new cube                          # a project
 xmesh import cube ~/photos/cube         # photos, a video or a folder
 xmesh build cube --quality normal
-xmesh scale cube --marker 40            # side of the printed markers, in mm
+xmesh scale cube --marker 100           # side of the printed markers, in mm
 xmesh clean cube --floor --solid        # closed, ready to print
 xmesh export cube cube.stl
 xmesh measure cube                      # surface and volume
 xmesh view cube --web
 xmesh serve                             # builds for a phone or another computer
 ```
+
+### Good capture
+1. Print the marker at 100 %: 100 mm, 150 mm+ for rooms; check it.
+2. Lay it flat, matte, unbent, fully visible; on a turntable, turning along.
+3. 40 to 80 photos, two heights, 70 % overlap; marker 120 px+ on 8.
+4. Soft light, sharp unburnt marker, nothing moving, same zoom, locked focus.
+5. Measure a second known length (A4 sheet): the only proof of scale.
 
 `serve` shows a pairing code. A new device also needs a `y` on that terminal within 60 s.
 `--no-confirm` accepts the code alone.

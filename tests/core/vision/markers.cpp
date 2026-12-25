@@ -21,6 +21,7 @@ File Description:
 #include "tools/markers.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
+#include <string>
 #include <vector>
 #include <cmath>
 
@@ -54,4 +55,16 @@ TEST(Markers, SideAndCentreOfASoftPhoto) {
         EXPECT_NEAR(side, print.side, print.side * 0.003) << "angle " << print.angle;
         EXPECT_LT(std::hypot(x - print.x, y - print.y), 0.1) << "angle " << print.angle;
     }
+}
+
+/* ------------------------------- Sheet ------------------------------ */
+TEST(Markers, TheSheetHasACheckBarOf150mm) {
+    const std::string small = xmesh::vision::marker_svg(0, 40);
+    const std::string large = xmesh::vision::marker_svg(0, 300);
+
+    EXPECT_NE(small.find("print at 100%, bar below: 150 mm"), std::string::npos);
+    EXPECT_NE(small.find("id=\"bar\" x=\"5.000\""), std::string::npos);
+    EXPECT_NE(small.find("width=\"150.000\""), std::string::npos);
+    EXPECT_NE(small.find("width=\"160.000mm\""), std::string::npos); // widened for the bar
+    EXPECT_NE(large.find("width=\"400.000mm\""), std::string::npos);
 }

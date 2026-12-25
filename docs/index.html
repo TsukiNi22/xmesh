@@ -562,11 +562,11 @@ details.faq > :not(summary) { margin: 8px 0 0 18px; }
   <h2><span data-lang="en">3. First steps</span><span data-lang="fr">3. Premiers pas</span></h2>
   <ol class="steps">
     <li><strong><span data-lang="en">Take photos</span><span data-lang="fr">Prendre les photos</span></strong><span data-lang="en">Turn around the object, keeping each photo close to the previous one. Use even light; avoid glass and mirrors.</span><span data-lang="fr">Tournez autour de l’objet en gardant chaque photo proche de la précédente. Éclairage homogène ; évitez le verre et les miroirs.</span></li>
-    <li><strong><span data-lang="en">Add a reference</span><span data-lang="fr">Ajouter une référence</span></strong><span data-lang="en">To get real sizes, place a printed marker (or a bank card) next to the object.</span><span data-lang="fr">Pour obtenir les tailles réelles, posez un repère imprimé (ou une carte bancaire) à côté de l’objet.</span><pre><code>xmesh marker 0 40 marker.svg</code></pre></li>
+    <li><strong><span data-lang="en">Add a reference</span><span data-lang="fr">Ajouter une référence</span></strong><span data-lang="en">To get real sizes, place a printed marker (or a bank card) next to the object.</span><span data-lang="fr">Pour obtenir les tailles réelles, posez un repère imprimé (ou une carte bancaire) à côté de l’objet.</span><span data-lang="en"> Print at 100 % and check the 150 mm bar of the sheet with a ruler.</span><span data-lang="fr"> Imprimez à 100 % et vérifiez à la règle la barre de 150 mm de la feuille.</span><pre><code>xmesh marker 0 100 marker.svg</code></pre></li>
     <li><strong><span data-lang="en">Create the project</span><span data-lang="fr">Créer le projet</span></strong><span data-lang="en">A project keeps the photos and the model.</span><span data-lang="fr">Un projet garde les photos et le modèle.</span><pre><code>xmesh new cube
 xmesh import cube ~/photos/cube</code></pre></li>
     <li><strong><span data-lang="en">Build</span><span data-lang="fr">Construire</span></strong><span data-lang="en">This takes a long time. <kbd>Ctrl</kbd> + <kbd>C</kbd> stops it; the next build goes on.</span><span data-lang="fr">C’est long. <kbd>Ctrl</kbd> + <kbd>C</kbd> l’arrête ; la construction suivante reprend.</span><pre><code>xmesh build cube</code></pre></li>
-    <li><strong><span data-lang="en">Scale and export</span><span data-lang="fr">Mettre à l’échelle et exporter</span></strong><span data-lang="en">Give the side of the printed marker in millimetres, then write the file.</span><span data-lang="fr">Donnez le côté du repère imprimé en millimètres, puis écrivez le fichier.</span><pre><code>xmesh scale cube --marker 40
+    <li><strong><span data-lang="en">Scale and export</span><span data-lang="fr">Mettre à l’échelle et exporter</span></strong><span data-lang="en">Give the side of the printed marker in millimetres, then write the file.</span><span data-lang="fr">Donnez le côté du repère imprimé en millimètres, puis écrivez le fichier.</span><pre><code>xmesh scale cube --marker 100
 xmesh export cube cube.stl</code></pre></li>
   </ol>
 </section>
@@ -613,7 +613,7 @@ xmesh export cube cube.stl</code></pre></li>
   </details>
   <details class="faq">
     <summary><span data-lang="en">Can I rely on the measures?</span><span data-lang="fr">Puis-je me fier aux mesures ?</span></summary>
-    <p><span data-lang="en">They are indications, not surveying.</span><span data-lang="fr">Ce sont des indications, pas un relevé topographique.</span></p>
+    <p><span data-lang="en">They are indications, not surveying. Their accuracy is not yet verified.</span><span data-lang="fr">Ce sont des indications, pas un relevé topographique. Leur précision n’est pas encore vérifiée.</span></p>
   </details>
 </section>
 

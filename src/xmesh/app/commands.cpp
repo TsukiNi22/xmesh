@@ -313,7 +313,7 @@ static int command_marker(const xmesh::app::Options& options)
     if (std::filesystem::exists(file) && !options.force)
         throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidArgument, "the file exists (--force replaces it): " + file.string());
     x::app::write_file(file, xmesh::vision::marker_svg(id, size), x::app::Access::Shared);
-    std::cout << file.string() << ": print at 100% and check the side with a ruler" << std::endl;
+    std::cout << file.string() << ": print at 100%, then check the side or the 150 mm bar with a ruler" << std::endl;
     return OK;
 }
 

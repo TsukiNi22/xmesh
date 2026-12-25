@@ -28,6 +28,7 @@ File Description:
 #include <cstdio>
 
 static constexpr int WIDTH = 1000; // of the copies measured or segmented
+static constexpr double BAR = 150.0; // check bar of the marker sheet, mm
 // Pixels as stored, like COLMAP reads them: a mask turned by the EXIF orientation would not fit its photo
 static constexpr int STORED = cv::IMREAD_COLOR | cv::IMREAD_IGNORE_ORIENTATION;
 
@@ -102,28 +103,43 @@ _nodiscard std::string xmesh::vision::marker_svg(const int id, const double size
 
     // A white margin of one cell around: the detector needs it
     const double cell = size / cells;
-    const double page = size + 2 * cell;
+    const double side = size + 2 * cell;
+    const double width = std::max(side, BAR + 10); // a small marker is narrower than the check bar
+    const double height = side + 18;
+    const double left = (width - side) / 2;
+    const double bar = (width - BAR) / 2;
 
     (void)std::snprintf(line, sizeof(line),
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%.3fmm\" height=\"%.3fmm\" viewBox=\"0 0 %.3f %.3f\">\n",
-        page, page + 10, page, page + 10);
+        width, height, width, height);
 
     std::string svg = line;
 
-    (void)std::snprintf(line, sizeof(line), "<rect width=\"%.3f\" height=\"%.3f\" fill=\"#fff\"/>\n", page, page + 10);
+    (void)std::snprintf(line, sizeof(line), "<rect width=\"%.3f\" height=\"%.3f\" fill=\"#fff\"/>\n", width, height);
     svg += line;
     for (int y = 0; y < cells; ++y) {
         for (int x = 0; x < cells; ++x) {
             if (bits.at<std::uint8_t>(y, x) > 127) continue;
             (void)std::snprintf(line, sizeof(line), "<rect x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"%.3f\" fill=\"#000\"/>\n",
-                cell * (x + 1), cell * (y + 1), cell, cell);
+                left + cell * (x + 1), cell * (y + 1), cell, cell);
             svg += line;
         }
     }
     (void)std::snprintf(line, sizeof(line),
-        "<text x=\"%.3f\" y=\"%.3f\" font-family=\"sans-serif\" font-size=\"4\" text-anchor=\"middle\">xmesh marker %d, %.1f mm, print at 100%%</text>\n",
-        page / 2, page + 5, id, size);
+        "<text x=\"%.3f\" y=\"%.3f\" font-family=\"sans-serif\" font-size=\"4\" text-anchor=\"middle\">"
+        "xmesh marker %d, %.1f mm, print at 100%%, bar below: %.0f mm</text>\n",
+        width / 2, side + 5, id, size, BAR);
     svg += line;
+
+    // Check bar: a print at another size shows on a ruler
+    (void)std::snprintf(line, sizeof(line), "<rect id=\"bar\" x=\"%.3f\" y=\"%.3f\" width=\"%.3f\" height=\"1\" fill=\"#000\"/>\n",
+        bar, side + 11, BAR);
+    svg += line;
+    for (const double end: {bar, bar + BAR - 0.3}) {
+        (void)std::snprintf(line, sizeof(line), "<rect x=\"%.3f\" y=\"%.3f\" width=\"0.3\" height=\"6\" fill=\"#000\"/>\n",
+            end, side + 8.5);
+        svg += line;
+    }
     return svg + "</svg>\n";
 }
 

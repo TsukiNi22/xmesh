@@ -90,6 +90,8 @@ static constexpr std::array TEXTS = {
     Entry{"scale.apply", "Apply scale", "Appliquer l'échelle"},
     Entry{"scale.clear", "Clear points", "Effacer les points"},
     Entry{"scale.save", "Save marker sheet", "Enregistrer le marqueur"},
+    Entry{"scale.saved", "Print it at 100 %, then check the side or the 150 mm bar with a ruler",
+        "Imprimez à 100 %, puis vérifiez à la règle le côté ou la barre de 150 mm"},
     Entry{"scale.done", "Scale applied", "Échelle appliquée"},
 
     Entry{"measure.title", "Measure", "Mesurer"},

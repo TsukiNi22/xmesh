@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows: UTF-8 console; without OpenCV the markers and the turntable are greyed with the reason; without OpenGL 3.3 the 3D view stays empty
 
 ### Changed
+- Marker sheet: a 150 mm check bar with its length, to verify the print
+- Marker side proposed by default: 100 mm in the window, the web page and the examples
+- README: how to capture for a right scale; accuracy not yet verified
 - Real scale: a doubted scale is told with the value, the limit and what to do (CLI, window, web page): few or clustered phone positions, a small or uneven marker, measures or object corners that disagree
 - Real scale: phone positions far from the others are left out of the fit
 - Printed markers: used when seen well on 4 photos or more; a photo that does not agree with the others is not used

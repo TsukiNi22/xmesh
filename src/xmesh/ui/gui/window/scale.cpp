@@ -209,5 +209,6 @@ void xmesh::ui::MainWindow::markerSheet_(void)
     // The dialog has asked before an overwrite
     this->guard_([this, &file]() {
         x::app::write_file(file.toStdString(), xmesh::vision::marker_svg(0, this->_marker->value()), x::app::Access::Shared);
+        this->say_(this->tr_("scale.saved"));
     });
 }
