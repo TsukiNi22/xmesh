@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Printed markers: sides no longer read too short on soft or bright photos
+- Printed markers: a declared marker wins over the positions of the phone
+- Printed markers: when they are not found, an error says so and the scale is kept
 - Compute node: hashing and file reads left the network loop (worker thread)
 - Compute node: HTTP requests of the API are answered off the network loop too
 - Compute node: digest advanced per piece, reads and queued bytes bounded

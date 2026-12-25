@@ -145,10 +145,14 @@ static int command_build(const xmesh::app::Options& options, const xmesh::projec
     // Refused now rather than after the camera poses
     (void)xmesh::recon::quality_named(settings.quality);
     (void)xmesh::recon::make_engine(settings.engine, {});
-    if (options.marker) xmesh::project::set_marker(project, *options.marker);
+    if (options.marker) xmesh::project::declare_marker(project, *options.marker);
     if (!xmesh::ui::run_build(context, project, settings)) return KO;
 
-    std::cout << xmesh::project::summary_text(xmesh::project::summarize(xmesh::project::Project(project.folder()), true));
+    const xmesh::project::Project built(project.folder()); // the job wrote it
+
+    if (options.marker && built.estimate().source != xmesh::scale::Source::Marker)
+        std::cerr << "warning: marker not found in the photos" << std::endl;
+    std::cout << xmesh::project::summary_text(xmesh::project::summarize(built, true));
     return OK;
 }
 
@@ -168,7 +172,8 @@ static int command_scale(const xmesh::app::Options& options, const xmesh::projec
 
     if (options.marker) {
         if (!xmesh::ui::run_marker(project, *options.marker)) return KO;
-        project = xmesh::project::Project(project.folder()); // the job wrote it
+        std::cout << xmesh::project::summary_text(xmesh::project::summarize(xmesh::project::Project(project.folder()), true));
+        return OK;
     } else if (!options.distance.empty()) {
         (void)project.rescale(xmesh::app::parse_segments(options.distance), xmesh::scale::Source::Distance);
     } else if (!options.reference.empty() && !options.corners.empty()) {

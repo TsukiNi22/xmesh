@@ -94,8 +94,8 @@ set(SRC
     platform/camera.cpp
 )
 if(XMESH_WITH_OPENCV)
-    ## Core (sub-part: vision)
-    list(APPEND SRC core/vision/markers.cpp)
+    ## Core (sub-part: vision), and what reads photos
+    list(APPEND SRC core/vision/markers.cpp core/project/marker.cpp)
 endif()
 add_executable(${TARGET} ${SRC})
 

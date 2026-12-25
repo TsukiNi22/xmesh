@@ -67,7 +67,7 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
     parser.setDefaultUsage();
     for (const auto &[name, value, description]: values)
         parser.setFlag(name, {"", "", name, ""}, {{value, true, utils::arguments::defaultTrueParsingHook}}, description);
-    parser.setFlag("marker", {"", "", "marker", ""}, {{"mm", true, positive_hook}}, "scale, build: side of the printed markers of the scene");
+    parser.setFlag("marker", {"", "", "marker", ""}, {{"mm", true, positive_hook}}, "scale, build: side of the printed markers of the scene, wins over phone positions");
     parser.setFlag("interval", {"", "", "interval", ""}, {{"seconds", true, positive_hook}}, "capture: time between two photos (default: 1)");
     parser.setFlag("count", {"", "", "count", ""}, {{"photos", true, utils::arguments::defaultSizetParsingHook}}, "capture: photos to take (default: 40)");
     parser.setFlag("port", {"p", "", "port", "XMESH_PORT"}, {{"port", true, utils::arguments::defaultInt32ParsingHook}}, "view: port of the web viewer (default: a free one), serve: port of the node");

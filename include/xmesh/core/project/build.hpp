@@ -49,11 +49,15 @@ bool build_model(xmesh::project::Project& project, const xmesh::project::Setting
 // Throws InvalidAction: the model is not built, or its engine has its own cameras. Throws Process, Crashed, Codec
 bool build_splats(xmesh::project::Project& project, const xmesh::project::Settings& settings, x::app::JobControl& control,
     const xmesh::recon::Output& log, const xmesh::recon::Runner& runner = xmesh::recon::run_program);
-// Orientation and automatic scale (poses of the phone, else printed markers) from the cameras of the model.
-// false: stopped while the markers were read, the scale is without them
+// Orientation and automatic scale (the announced printed marker, else the positions of the phone) from the
+// cameras of the model. false: stopped while the markers were read, the scale is without them
 bool orient(xmesh::project::Project& project, const xmesh::scale::Progress& progress = {}, const std::stop_token& stop = {});
-// Side of the printed markers of the scene, then orient() when the model is built.
-// false: stopped. Throws InvalidArgument: not above 0. Throws InvalidAction: built without OpenCV
+// Side of the printed markers of the scene, kept with the capture and read at the next build.
+// Throws InvalidArgument: not above 0. Throws InvalidAction: built without OpenCV
+void declare_marker(xmesh::project::Project& project, const double millimetres);
+// declare_marker(), and on a built model the markers are read now: the scale changes only when they are found.
+// false: stopped. Throws as declare_marker(). Throws InvalidAction: "marker not found in the photos", or a model of
+// an engine with its own cameras
 bool set_marker(xmesh::project::Project& project, const double millimetres, const xmesh::scale::Progress& progress = {},
     const std::stop_token& stop = {});
 // set_marker() as a job: reading the photos takes about a second each, never on the thread of an interface
