@@ -33,6 +33,7 @@ File Description:
     #include <cstddef>                // std::size_t
     #include <string>                 // std::string
     #include <vector>                 // std::vector
+    #include <array>                  // std::array
     #include <span>                   // std::span
     #include <map>                    // std::map
 
@@ -66,6 +67,18 @@ struct Estimate {
     double factor = 1.0; // model units to metres
     double residual = 0.0; // worst disagreement of a measure, metres
     std::size_t measures = 0; // 1: nothing checks it
+    std::vector<std::string> warnings; // why it is doubted: value, limit and what to do
+};
+
+// The 4 corners of a marker as one photo shows them
+struct Sighting {
+    const xmesh::recon::View* view = nullptr;
+    std::array<std::array<double, 2>, 4> corners = {}; // pixels
+};
+
+struct MarkerSides {
+    std::vector<xmesh::scale::Segment> segments;
+    std::vector<std::string> warnings;
 };
 
 struct Reference {
@@ -83,19 +96,24 @@ _nodiscard xmesh::scale::Source source_named(std::string_view name); // unknown:
 // "card" (ID-1: bank card) or "a4". Throws InvalidArgument
 _nodiscard xmesh::scale::Reference reference_named(std::string_view name);
 
-// Least squares on all the segments, nullopt: no usable segment
-_nodiscard std::optional<xmesh::scale::Estimate> from_segments(std::span<const xmesh::scale::Segment> segments);
+// Least squares on all the segments, nullopt: no usable segment. Measures and objects that disagree are warned
+_nodiscard std::optional<xmesh::scale::Estimate> from_segments(std::span<const xmesh::scale::Segment> segments,
+    const xmesh::scale::Source source = xmesh::scale::Source::Distance);
 // The 4 corners of the object, in order around it. The longer sides are the width
 _nodiscard std::vector<xmesh::scale::Segment> reference_segments(std::span<const xmesh::geometry::Vec3> corners,
     const xmesh::scale::Reference& reference);
 
-// Sides of the markers seen on 2 photos or more, `size` in metres. About a second a photo of 3200 px:
+// Sides of the markers `seen` (<marker id, photos>), `size` in metres. Photos that do not agree are not used,
+// a marker left on too few gives no side
+_nodiscard xmesh::scale::MarkerSides marker_sides(const std::map<int, std::vector<xmesh::scale::Sighting>>& seen, const double size);
+// The same from the photos. About a second a photo of 3200 px:
 // `progress` is told before each one, a stop requested gives no segment
-_nodiscard std::vector<xmesh::scale::Segment> marker_segments(const std::vector<xmesh::recon::View>& views,
+_nodiscard xmesh::scale::MarkerSides marker_segments(const std::vector<xmesh::recon::View>& views,
     const std::filesystem::path& images, const double size, const xmesh::scale::Progress& progress = {},
     const std::stop_token& stop = {});
 
-// Model to the metric, gravity aligned world of ARCore. <image name, camera position>. nullopt: under 3 matches
+// Model to the metric, gravity aligned world of ARCore. <image name, camera position>. nullopt: under 3 matches.
+// Positions far from the fit of the others (lost tracking) are left out
 _nodiscard std::optional<std::pair<xmesh::geometry::Similarity, xmesh::scale::Estimate>> from_poses(
     const std::vector<xmesh::recon::View>& views, const std::map<std::string, xmesh::geometry::Vec3>& poses);
 

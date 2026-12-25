@@ -593,6 +593,16 @@ footer.site { padding-bottom: max(30px, env(safe-area-inset-bottom)); }
     </tbody>
   </table></div>
   <p><span data-lang="en">A declared marker wins over the phone positions, its fallback. A marker asked and not found is an error: <code>marker not found in the photos</code>, and the scale is kept. Reading it is a task with progress and cancel.</span><span data-lang="fr">Un repère déclaré l’emporte sur les positions du téléphone, qui restent le repli. Un repère demandé et introuvable est une erreur : <code>marker not found in the photos</code>, et l’échelle est conservée. Sa lecture est une tâche avec progression et annulation.</span></p>
+  <p><span data-lang="en">A doubted scale is kept and told, with the value, the limit and what to do, by the CLI, the window and the web page. Limits: <code>core/scale/limits.hpp</code>. Outliers among the phone positions are left out of the fit first.</span><span data-lang="fr">Une échelle douteuse est conservée et signalée, avec la valeur, la limite et quoi faire, par la ligne de commande, la fenêtre et la page web. Limites : <code>core/scale/limits.hpp</code>. Les positions aberrantes du téléphone sont d’abord écartées du calcul.</span></p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col"><span data-lang="en">Source</span><span data-lang="fr">Source</span></th><th scope="col"><span data-lang="en">Warned when</span><span data-lang="fr">Avertissement si</span></th></tr></thead>
+    <tbody>
+      <tr><td><span data-lang="en">Phone positions</span><span data-lang="fr">Positions du téléphone</span></td><td><span data-lang="en">Under 10 used, over 20 % left out, or under 0.5 m walked</span><span data-lang="fr">Moins de 10 utilisées, plus de 20 % écartées, ou moins de 0,5 m parcouru</span></td></tr>
+      <tr><td><span data-lang="en">Printed marker</span><span data-lang="fr">Repère imprimé</span></td><td><span data-lang="en">Seen well on under 4 photos (not used), under 60 px wide, or sides over 1 % apart</span><span data-lang="fr">Bien vu sur moins de 4 photos (ignoré), moins de 60 px de large, ou côtés différant de plus de 1 %</span></td></tr>
+      <tr><td><span data-lang="en">Distances, object</span><span data-lang="fr">Distances, objet</span></td><td><span data-lang="en">Measures over 1 % apart</span><span data-lang="fr">Mesures différant de plus de 1 %</span></td></tr>
+      <tr><td><span data-lang="en">Two scaled scans compared</span><span data-lang="fr">Deux scans à l’échelle comparés</span></td><td><span data-lang="en">Sizes over 1 % apart; neither is resized</span><span data-lang="fr">Tailles différant de plus de 1 % ; aucun n’est redimensionné</span></td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <!-- 5 -->

@@ -22,7 +22,9 @@ File Description:
 #include <utils/utils.hpp>
 #include "xmesh/core/project/compare.hpp"
 #include "xmesh/core/export/formats.hpp"
+#include "xmesh/core/scale/limits.hpp"
 #include "xmesh/core/project/edit.hpp"
+#include "xmesh/core/mesh/merge.hpp"
 #include "x/app/paths/files.hpp"
 #include <format>
 
@@ -53,6 +55,7 @@ xmesh::project::Comparison xmesh::project::compare(const xmesh::project::Project
 
     const xmesh::mesh::Mesh first = project.loadModel();
     xmesh::mesh::Mesh second = other.loadModel();
+    const bool both = first.scaled && second.scaled;
     const xmesh::project::Fit fit = xmesh::project::align_pass(second, first, points, onto);
     xmesh::project::Comparison result;
 
@@ -64,6 +67,14 @@ xmesh::project::Comparison xmesh::project::compare(const xmesh::project::Project
     result.changedFile = project.compareFolder() / (other.name() + ".ply");
     result.missingFile = project.compareFolder() / (other.name() + "-missing.ply");
     if (stop.stop_requested()) return result;
+
+    // A second fit, free to resize, only tells the size difference: the scan stays as its own scale says
+    if (both) {
+        const std::optional<xmesh::mesh::Alignment> sized = xmesh::mesh::icp(second, first, xmesh::geometry::Similarity{}, true);
+
+        if (sized && sized->similarity.scale > 0) result.sizeDifference = 1.0 / sized->similarity.scale - 1.0;
+        if (stop.stop_requested()) return result;
+    }
 
     const std::vector<double> changed = xmesh::mesh::surface_distances(second, first);
 
@@ -81,23 +92,42 @@ xmesh::project::Comparison xmesh::project::compare(const xmesh::project::Project
     return result;
 }
 
+_nodiscard std::string xmesh::project::size_difference_text(const double difference)
+{
+    std::string text = std::format("sizes differ by {:.1f} %", std::abs(difference) * 100.0);
+
+    if (std::abs(difference) > xmesh::scale::SIZE_DIFFERENCE)
+        text += std::format(", over {:.0f} % ({} scan larger): check the scale of both", xmesh::scale::SIZE_DIFFERENCE * 100.0,
+            difference > 0 ? "other" : "this");
+    return text;
+}
+
 _nodiscard std::vector<xmesh::mesh::Line> xmesh::project::comparison_lines(const xmesh::project::Comparison& comparison)
 {
-    return {
+    std::vector<xmesh::mesh::Line> lines = {
         {"alignment", std::format("gap {}, {:.0f}% seen by both", xmesh::mesh::length_text(comparison.rms, comparison.scaled),
             comparison.overlap * 100.0)},
         {"tolerance", xmesh::mesh::length_text(comparison.tolerance, comparison.scaled)},
         {"new or moved", deviation_text(comparison.changed, comparison.scaled)},
         {"gone or unseen", deviation_text(comparison.missing, comparison.scaled)},
     };
+
+    if (comparison.sizeDifference) lines.push_back({"size", xmesh::project::size_difference_text(*comparison.sizeDifference)});
+    return lines;
 }
 
 _nodiscard x::app::Value xmesh::project::comparison_json(const xmesh::project::Comparison& comparison)
 {
-    return {{"other", comparison.other}, {"rms", comparison.rms}, {"overlap", comparison.overlap},
+    x::app::Value value = {{"other", comparison.other}, {"rms", comparison.rms}, {"overlap", comparison.overlap},
         {"tolerance", comparison.tolerance}, {"scaled", comparison.scaled},
         {"changed", deviation_json(comparison.changed)}, {"missing", deviation_json(comparison.missing)},
         {"changedFile", comparison.changedFile.string()}, {"missingFile", comparison.missingFile.string()}};
+
+    if (comparison.sizeDifference) {
+        value["sizeDifference"] = *comparison.sizeDifference;
+        value["sizeText"] = xmesh::project::size_difference_text(*comparison.sizeDifference);
+    }
+    return value;
 }
 
 _nodiscard std::unique_ptr<x::app::Job> xmesh::project::make_compare_job(const std::filesystem::path& folder,

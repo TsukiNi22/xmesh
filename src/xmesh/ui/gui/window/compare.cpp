@@ -71,6 +71,7 @@ _cold QWidget* xmesh::ui::MainWindow::comparePanel_(void)
     this->_sides->setAccessibleName(this->tr_("compare.start"));
     this->_differences = x::ui::make_label("", x::ui::Role::Body);
     this->_differences->setWordWrap(true);
+    this->_differences->setWordWrap(true);
     this->_differences->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
     body->addWidget(x::ui::make_label(this->tr_("plan.cut"), x::ui::Role::Muted));
@@ -144,7 +145,7 @@ bool xmesh::ui::MainWindow::showDifferences_(const bool keep_camera)
     if (!this->_comparison || !this->_project || this->_project->name() != this->_compared) return false;
 
     const xmesh::project::Comparison& comparison = *this->_comparison;
-    const QStringList lines = {
+    QStringList lines = {
         QString::fromStdString(this->_texts.get("compare.fit", {
             {"gap", xmesh::mesh::length_text(comparison.rms, comparison.scaled)},
             {"n", std::format("{:.0f}", comparison.overlap * 100.0)},
@@ -154,6 +155,7 @@ bool xmesh::ui::MainWindow::showDifferences_(const bool keep_camera)
         figures(this->_texts, "compare.missing", comparison.missing, comparison.scaled),
     };
 
+    if (comparison.sizeDifference) lines << QString::fromStdString(xmesh::project::size_difference_text(*comparison.sizeDifference));
     this->_differences->setText(lines.join('\n'));
     this->_differences->setVisible(true);
     this->_sides->setVisible(true);

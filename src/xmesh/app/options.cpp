@@ -51,7 +51,7 @@ void xmesh::app::declare_options(utils::arguments::ArgParser& parser)
         {"unit", "unit", "export: m, cm or mm (default: of the format)"},
         {"distance", "segments", "scale: 'x,y,z:x,y,z:length[mm|cm|m]', several separated by ';'"},
         {"reference", "object", "scale: card or a4, with --corners"},
-        {"corners", "points", "scale: the 4 corners of the reference, 'x,y,z;...' in order around it"},
+        {"corners", "points", "scale: the 4 corners of the reference (where two edges would meet), 'x,y,z;...' in order around it"},
         {"device", "device", "capture: camera to use (default: the first one)"},
         {"code", "code", "send, jobs: pairing code shown by the node"},
         {"address", "ip", "serve: address listened on (default: every interface)"},

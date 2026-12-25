@@ -38,6 +38,8 @@
                 ["compare.gone", figures(found.missing)],
             ];
 
+            if (found.sizeText) rows.push(["compare.size", found.sizeText]);
+
             for (const [name, value] of rows) items.push(x.h("dt", { text: x.i18n.t(name) }), x.h("dd", { text: value }));
         }
         $("differences").replaceChildren(...items);

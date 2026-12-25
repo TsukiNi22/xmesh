@@ -140,6 +140,7 @@ _cold QWidget* xmesh::ui::MainWindow::panel_(void)
     QVBoxLayout* buttons = nullptr;
 
     this->_facts = x::ui::make_label(this->tr_("app.pick"), x::ui::Role::Muted);
+    this->_facts->setWordWrap(true);
     column->addWidget(this->_facts);
 
     this->_capture = new QWidget();
@@ -288,6 +289,8 @@ void xmesh::ui::MainWindow::show_(const bool keep_camera)
         } else if (summary.built) {
             lines << this->tr_("facts.unscaled");
         }
+        for (const std::string& warning: summary.estimate.warnings)
+            lines << QString::fromStdString("warning: " + warning);
         if (summary.edited) lines << this->tr_("facts.edited");
         this->_facts->setText(lines.join('\n'));
     });

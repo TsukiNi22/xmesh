@@ -62,6 +62,7 @@ _nodiscard x::app::Value xmesh::project::summary_json(const xmesh::project::Summ
             {"factor", summary.estimate.factor},
             {"residual", summary.estimate.residual},
             {"measures", summary.estimate.measures},
+            {"warnings", summary.estimate.warnings},
         }},
     };
 
@@ -92,10 +93,14 @@ _nodiscard std::string xmesh::project::summary_text(const xmesh::project::Summar
 
     if (summary.splats) text += "splats: trained\n";
     if (summary.vertices > 0) text += std::format("vertices: {}\ntriangles: {}\nsize: {}\n", summary.vertices, summary.triangles, xmesh::project::size_text(summary));
-    if (!summary.scaled()) return text + "scale: unscaled\n";
+    std::string warnings;
+
+    for (const std::string& warning: summary.estimate.warnings)
+        warnings += "warning: " + warning + "\n";
+    if (!summary.scaled()) return text + "scale: unscaled\n" + warnings;
     text += std::format("scale: {} ({} measure{}", xmesh::scale::source_name(summary.estimate.source), summary.estimate.measures,
         summary.estimate.measures > 1 ? "s" : "");
     // One measure: nothing to compare it with
     if (summary.estimate.measures > 1) text += std::format(", worst gap {:.1f} mm", summary.estimate.residual * 1000);
-    return text + ")\n";
+    return text + ")\n" + warnings;
 }

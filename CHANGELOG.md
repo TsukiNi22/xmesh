@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows: UTF-8 console; without OpenCV the markers and the turntable are greyed with the reason; without OpenGL 3.3 the 3D view stays empty
 
 ### Changed
+- Real scale: a doubted scale is told with the value, the limit and what to do (CLI, window, web page): few or clustered phone positions, a small or uneven marker, measures or object corners that disagree
+- Real scale: phone positions far from the others are left out of the fit
+- Printed markers: used when seen well on 4 photos or more; a photo that does not agree with the others is not used
+- Comparison of two scaled scans: tells their size difference, neither is resized
 - Compute link: a new device needs a yes on the terminal of `serve` by default; refused after 60 s, without a terminal or while another one waits; an accepted device is not asked again
 - Compute link: tighter limits until a link is paired; open links and waiting jobs follow the changes of `xmesh devices`
 - Compute link: a cut WebSocket upload (CLI, web) is removed and starts over

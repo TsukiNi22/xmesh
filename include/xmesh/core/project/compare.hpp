@@ -47,6 +47,8 @@ struct Comparison {
     double overlap = 0.0;
     double tolerance = 0.0;
     bool scaled = false; // lengths are metres
+    // Both scans scaled: size of the second over the first, minus 1 (0.01 = 1 % larger). Neither is resized
+    std::optional<double> sizeDifference;
     xmesh::mesh::Deviation changed; // of the second scan from the first: what appeared or moved
     xmesh::mesh::Deviation missing; // of the first scan from the second: what is gone or was not seen
     std::filesystem::path changedFile; // the second scan coloured, placed on the first
@@ -55,6 +57,9 @@ struct Comparison {
 
 //----------------------------------------------------------------//
 /* PROTOTYPE */
+
+// "sizes differ by 1.2 %", with what to do when over the limit
+_nodiscard std::string size_difference_text(const double difference);
 
 // The two coloured .ply and their figures (.json) go to the compare/ folder of `project`, no model is changed.
 // `tolerance`: default 0.5 % of the diagonal. `points` and `onto` as for a merge.

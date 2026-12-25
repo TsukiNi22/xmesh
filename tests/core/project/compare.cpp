@@ -20,12 +20,14 @@ File Description:
 #define _Exception
 #include <utils/utils.hpp>
 #include "xmesh/core/project/compare.hpp"
+#include "xmesh/core/project/summary.hpp"
 #include "tools/TempDir.hpp"
 #include "tools/errors.hpp"
 #include "tools/meshes.hpp"
 #include <gtest/gtest.h>
 #include <memory>
 #include <vector>
+#include <string>
 
 /* ------------------------------ Fixture ----------------------------- */
 class CompareTest: public ::testing::Test {
@@ -40,6 +42,15 @@ class CompareTest: public ::testing::Test {
 
             project.saveModel(mesh);
             return xmesh::project::open_project(this->_root.path(), name);
+        };
+
+        // A built project whose scale was given by a measure: the shown model is `factor` times the mesh
+        xmesh::project::Project scaled_(const std::string& name, const xmesh::mesh::Mesh& mesh, const double factor)
+        {
+            xmesh::project::Project project = this->built_(name, mesh);
+
+            (void)project.rescale(std::vector<xmesh::scale::Segment>{{{0, 0, 0}, {1, 0, 0}, factor}}, xmesh::scale::Source::Distance);
+            return project;
         };
 
         // The first scan with something on it
@@ -71,6 +82,37 @@ TEST_F(CompareTest, WhatAppearedIsFoundAndNoModelChanges) {
     EXPECT_FALSE(project.edited());
     EXPECT_EQ(xmesh::project::comparison_json(result).at("other"), "second");
     EXPECT_EQ(xmesh::project::comparison_lines(result).size(), 4u);
+}
+
+TEST_F(CompareTest, TheSizeDifferenceOfTwoScaledScansIsTold) {
+    const xmesh::project::Project project = this->scaled_("first", this->_first, 1.0);
+    const xmesh::project::Project same = this->scaled_("same", this->_first, 1.0);
+    const xmesh::project::Project larger = this->scaled_("larger", this->_first, 1.03);
+    const xmesh::project::Comparison quiet = xmesh::project::compare(project, same);
+    const xmesh::project::Comparison told = xmesh::project::compare(project, larger);
+
+    ASSERT_TRUE(quiet.sizeDifference.has_value());
+    EXPECT_NEAR(*quiet.sizeDifference, 0.0, 1e-3);
+    EXPECT_EQ(xmesh::project::size_difference_text(*quiet.sizeDifference).find("over"), std::string::npos);
+    ASSERT_TRUE(told.sizeDifference.has_value());
+    EXPECT_NEAR(*told.sizeDifference, 0.03, 5e-3);
+    EXPECT_NE(xmesh::project::size_difference_text(*told.sizeDifference).find("over 1 % (other scan larger)"), std::string::npos);
+    EXPECT_EQ(xmesh::project::comparison_lines(told).size(), 5u);
+    // Neither scan is resized
+    EXPECT_NEAR(larger.estimate().factor, 1.03, 1e-9);
+}
+
+TEST_F(CompareTest, TheWarningsOfAScaleStayWithTheProject) {
+    xmesh::project::Project project = this->built_("first", this->_first);
+
+    (void)project.rescale(std::vector<xmesh::scale::Segment>{{{0, 0, 0}, {1, 0, 0}, 1.0}, {{0, 0, 0}, {0, 0, 1}, 1.1}},
+        xmesh::scale::Source::Distance);
+
+    const xmesh::project::Project opened = xmesh::project::open_project(this->_root.path(), "first");
+
+    ASSERT_EQ(opened.estimate().warnings.size(), 1u);
+    EXPECT_NE(xmesh::project::summary_text(xmesh::project::summarize(opened, false)).find("warning: the measures disagree"),
+        std::string::npos);
 }
 
 TEST_F(CompareTest, Refusals) {

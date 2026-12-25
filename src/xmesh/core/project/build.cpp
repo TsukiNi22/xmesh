@@ -99,18 +99,30 @@ static void write_side(const xmesh::project::Project& project, const double mill
     declared.save();
 }
 
-// Scale measured on the markers, the project is not changed. None: not found in the photos, or stopped
+// Scale measured on the markers, the project is not changed. None: not found in the photos, or stopped.
+// `why`: what was seen of a marker not used
 static std::optional<xmesh::scale::Estimate> read_marker(const xmesh::project::Project& project,
     const std::vector<xmesh::recon::View>& views, const double millimetres, const xmesh::scale::Progress& progress,
-    const std::stop_token& stop)
+    const std::stop_token& stop, std::vector<std::string>& why)
 {
     // The markers are seen on the undistorted images, in the units of the model
-    std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(xmesh::scale::marker_segments(views,
-        project.workspace().dense() / "images", millimetres / 1000.0, progress, stop));
+    const xmesh::scale::MarkerSides sides = xmesh::scale::marker_segments(views, project.workspace().dense() / "images",
+        millimetres / 1000.0, progress, stop);
+    std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(sides.segments, xmesh::scale::Source::Marker);
 
     if (stop.stop_requested()) return std::nullopt;
-    if (estimate) estimate->source = xmesh::scale::Source::Marker;
+    if (estimate) estimate->warnings = sides.warnings;
+    else why = sides.warnings;
     return estimate;
+}
+
+static std::string not_found(const std::vector<std::string>& why)
+{
+    std::string text = "marker not found in the photos";
+
+    for (std::size_t i = 0; i < why.size(); ++i)
+        text += (i == 0 ? ": " : "; ") + why[i];
+    return text;
 }
 
 bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::project::Settings& settings,
@@ -200,21 +212,26 @@ bool xmesh::project::build_model(xmesh::project::Project& project, const xmesh::
             return false;
         }
 
-        const bool declared = declared_side(capture.folder) > 0;
-
-        if (declared && project.estimate().source != xmesh::scale::Source::Marker) log("marker not found in the photos\n");
+        for (const std::string& warning: project.estimate().warnings)
+            log("warning: " + warning + "\n");
     } else if (const double side = declared_side(capture.folder);
         side > 0 && has_cameras(project) && side != project.document().get("scale.marker", 0.0)) {
         // A marker announced since the model was placed (build --marker): the scale is kept when it is not found
         const xmesh::scale::Progress read = [&control](const std::size_t done, const std::size_t total) {
             control.progress(done, total, "markers");
         };
-        const std::optional<xmesh::scale::Estimate> marker = read_marker(project, xmesh::recon::read_views(space.text()), side,
-            read, control.token());
+        std::vector<std::string> why;
+        std::optional<xmesh::scale::Estimate> marker = read_marker(project, xmesh::recon::read_views(space.text()), side,
+            read, control.token(), why);
 
         if (control.token().stop_requested()) return false;
-        if (marker) project.setFactor(marker->factor, *marker);
-        else log("marker not found in the photos\n");
+        if (!marker) {
+            marker = project.estimate(); // the scale stays, what was not read is told
+            marker->warnings.push_back(not_found(why));
+        }
+        project.setFactor(marker->factor, *marker);
+        for (const std::string& warning: marker->warnings)
+            log("warning: " + warning + "\n");
         project.document().set("scale.marker", side);
         project.document().save();
     }
@@ -265,10 +282,14 @@ bool xmesh::project::orient(xmesh::project::Project& project, const xmesh::scale
     // Read before the transform is touched
     const double side = declared_side(capture.folder);
     std::optional<xmesh::scale::Estimate> marker;
+    std::vector<std::string> why;
 
-    if (side > 0) marker = read_marker(project, views, side, progress, stop);
-    if (poses) project.setTransform(poses->first, poses->second);
-    else project.setTransform(xmesh::scale::upright(views), {});
+    if (side > 0) marker = read_marker(project, views, side, progress, stop, why);
+
+    xmesh::scale::Estimate fallback = poses ? poses->second : xmesh::scale::Estimate{};
+
+    if (side > 0 && !marker) fallback.warnings.push_back(not_found(why));
+    project.setTransform(poses ? poses->first : xmesh::scale::upright(views), fallback);
     if (marker) project.setFactor(marker->factor, *marker);
     project.document().set("scale.marker", side);
     project.document().save();
@@ -300,12 +321,12 @@ bool xmesh::project::set_marker(xmesh::project::Project& project, const double m
     project.document().set("scale.marker", millimetres);
     project.document().save();
 
+    std::vector<std::string> why;
     const std::optional<xmesh::scale::Estimate> marker = read_marker(project,
-        xmesh::recon::read_views(project.workspace().text()), millimetres, progress, stop);
+        xmesh::recon::read_views(project.workspace().text()), millimetres, progress, stop, why);
 
     if (stop.stop_requested()) return false;
-    if (!marker)
-        throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, "marker not found in the photos");
+    if (!marker) throw utils::exception::ErrorException(utils::exception::InternalCode::InvalidAction, not_found(why));
     project.setFactor(marker->factor, *marker);
     return true;
 }

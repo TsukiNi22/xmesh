@@ -75,6 +75,7 @@ _nodiscard xmesh::scale::Estimate xmesh::project::Project::estimate(void) const
     estimate.factor = this->_document.get("transform.scale", 1.0);
     estimate.residual = this->_document.get("scale.residual", 0.0);
     estimate.measures = this->_document.get("scale.measures", std::size_t{0});
+    estimate.warnings = this->_document.get("scale.warnings", std::vector<std::string>{});
     return estimate;
 }
 
@@ -90,6 +91,7 @@ void xmesh::project::Project::setTransform(const xmesh::geometry::Similarity& tr
     this->_document.set("scale.source", std::string(xmesh::scale::source_name(estimate.source)));
     this->_document.set("scale.residual", estimate.residual);
     this->_document.set("scale.measures", estimate.measures);
+    this->_document.set("scale.warnings", estimate.warnings);
     this->_document.save();
 }
 
@@ -104,10 +106,9 @@ void xmesh::project::Project::setFactor(const double factor, const xmesh::scale:
 
 xmesh::scale::Estimate xmesh::project::Project::rescale(std::span<const xmesh::scale::Segment> segments, const xmesh::scale::Source source)
 {
-    std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(segments);
+    std::optional<xmesh::scale::Estimate> estimate = xmesh::scale::from_segments(segments, source);
 
     if (!estimate) refuse(utils::exception::InternalCode::InvalidArgument, "a measure needs two points apart and a length above 0");
-    estimate->source = source;
     // The segments are on the shown model: their factor comes on top of the current one
     estimate->factor *= this->transform().scale;
     this->setFactor(estimate->factor, *estimate);

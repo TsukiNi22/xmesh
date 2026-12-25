@@ -150,8 +150,6 @@ static int command_build(const xmesh::app::Options& options, const xmesh::projec
 
     const xmesh::project::Project built(project.folder()); // the job wrote it
 
-    if (options.marker && built.estimate().source != xmesh::scale::Source::Marker)
-        std::cerr << "warning: marker not found in the photos" << std::endl;
     std::cout << xmesh::project::summary_text(xmesh::project::summarize(built, true));
     return OK;
 }

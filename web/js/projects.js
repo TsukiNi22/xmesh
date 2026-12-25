@@ -49,6 +49,11 @@
         $("name").textContent = project.name;
         $("facts").textContent = facts.join(" · ");
 
+        const warnings = project.scale.warnings || [];
+
+        $("warnings").hidden = warnings.length === 0;
+        $("warnings").replaceChildren(...warnings.map(text => x.h("div", { text: `warning: ${text}` })));
+
         const mine = running() && state.build.project === project.name;
 
         $("build").textContent = x.i18n.t(project.built ? "build.again" : "build");
