@@ -155,8 +155,8 @@ static bool is_background(const std::string& name)
 
 _nodiscard std::filesystem::path xmesh::capture::Capture::background(void) const
 {
-    for (const char* name: {"background.jpg", "background.jpeg", "background.png"})
-        if (std::filesystem::exists(this->folder / name)) return this->folder / name;
+    for (const char* file: {"background.jpg", "background.jpeg", "background.png"})
+        if (std::filesystem::exists(this->folder / file)) return this->folder / file;
     return {};
 }
 

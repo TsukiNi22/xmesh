@@ -75,7 +75,7 @@ static void advise_photos(const std::size_t photos)
 
 static int command_new(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
-    const std::string& name = target(options, 0, "new <name> [--mode object|place|import|turntable]");
+    const std::string name = target(options, 0, "new <name> [--mode object|place|import|turntable]");
     const xmesh::capture::Mode mode = options.mode.empty() ? xmesh::capture::Mode::Import : xmesh::capture::mode_named(options.mode);
 
     std::cout << xmesh::project::create_project(context.root(), name, mode).folder().string() << std::endl;
@@ -284,7 +284,7 @@ static int command_measure(const xmesh::app::Options& options, const xmesh::proj
 
 static int command_delete(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
-    const std::string& name = target(options, 0, "delete <name> [--yes]");
+    const std::string name = target(options, 0, "delete <name> [--yes]");
     std::string answer;
 
     if (!options.yes) {

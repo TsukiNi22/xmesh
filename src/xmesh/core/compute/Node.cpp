@@ -89,7 +89,7 @@ void xmesh::compute::Node::start(x::net::Handler pages)
     this->_server = std::make_unique<x::net::Server>(this->_loop);
 
     this->_server->route("GET", "/", [](const x::net::Request&) {
-        return x::net::Response{303, "text/plain; charset=utf-8", "", {{"Location", "/link.html"}}};
+        return x::net::Response{303, "text/plain; charset=utf-8", "", {{"Location", "/link.html"}}, {}};
     });
     // Read and written on the worker, after the messages already received: the loop only sends
     for (const char* method: {"GET", "POST"})

@@ -70,7 +70,7 @@ int xmesh::ui::run_web(xmesh::project::Context& context, const std::string& proj
         return x::net::Response{303, "text/plain; charset=utf-8", "", {
             {"Set-Cookie", access.setCookie(*session)},
             {"Location", name.empty() ? "/" : "/#" + name},
-        }};
+        }, {}};
     });
 
     options.port = static_cast<std::uint16_t>(port);

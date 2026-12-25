@@ -132,7 +132,7 @@ _nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& reques
         const std::filesystem::path file = project.compareFolder() / (other + (request.parameter("missing") ? "-missing.ply" : ".ply"));
 
         if (!std::filesystem::is_regular_file(file)) return failure(404, "not compared yet");
-        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::load_mesh(file)), {}};
+        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::load_mesh(file)), {}, {}};
     }
     // The centres of the splats, shown as a cloud of points
     if (request.parameter("splats").has_value()) {
@@ -140,9 +140,9 @@ _nodiscard x::net::Response xmesh::ui::Api::model_(const x::net::Request& reques
 
         const bool scaled = project.estimate().source != xmesh::scale::Source::None;
 
-        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::splat_points(project.loadSplats(), scaled)), {}};
+        return {200, "model/gltf-binary", xmesh::io::write_glb(xmesh::io::splat_points(project.loadSplats(), scaled)), {}, {}};
     }
-    return {200, "model/gltf-binary", xmesh::io::write_glb(project.loadModel()), {}};
+    return {200, "model/gltf-binary", xmesh::io::write_glb(project.loadModel()), {}, {}};
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::scale_(const x::net::Request& request)
@@ -262,7 +262,7 @@ _nodiscard x::net::Response xmesh::ui::Api::export_(const x::net::Request& reque
 
     if (!data) return failure(500, "the export could not be read");
     return {200, "application/octet-stream", std::move(*data),
-        {{"Content-Disposition", "attachment; filename=\"" + file.filename().string() + "\""}}};
+        {{"Content-Disposition", "attachment; filename=\"" + file.filename().string() + "\""}}, {}};
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::state_(void) const
@@ -367,7 +367,7 @@ _nodiscard x::net::Response xmesh::ui::Api::comparison_(const x::net::Request& r
     const std::optional<std::string> data = x::app::read_file(project.compareFolder() / (other + ".json"), EXPORT_LIMIT);
 
     if (!data) return failure(404, "not compared yet");
-    return {200, "application/json", *data, {}};
+    return {200, "application/json", *data, {}, {}};
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::plan_(const x::net::Request& request) const
@@ -383,7 +383,7 @@ _nodiscard x::net::Response xmesh::ui::Api::plan_(const x::net::Request& request
 
     return {200, format == "svg" ? "image/svg+xml" : "application/pdf",
         format == "svg" ? xmesh::io::write_plan_svg(plan) : xmesh::io::write_plan_pdf(plan),
-        {{"Content-Disposition", "attachment; filename=\"" + project.name() + "-plan." + format + "\""}}};
+        {{"Content-Disposition", "attachment; filename=\"" + project.name() + "-plan." + format + "\""}}, {}};
 }
 
 _nodiscard x::net::Response xmesh::ui::Api::revert_(const x::net::Request& request)

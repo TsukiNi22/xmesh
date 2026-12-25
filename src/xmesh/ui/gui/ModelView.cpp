@@ -129,27 +129,27 @@ void xmesh::ui::ModelView::upload_(void)
     const bool textured = mesh.textured();
     const bool cloud = mesh.triangles.empty();
     const std::vector<xmesh::geometry::Vec3> normals = cloud ? std::vector<xmesh::geometry::Vec3>{} : xmesh::mesh::vertex_normals(mesh);
-    std::vector<float> data;
+    std::vector<float> vertices;
 
     const auto push = [&](const std::size_t i, const xmesh::mesh::Uv& uv) { // xstyle: ignore CPP-AUTO (closure over locals: its type cannot be written)
         const xmesh::geometry::Vec3& p = mesh.positions[i];
         const xmesh::geometry::Vec3 n = cloud ? xmesh::geometry::Vec3{0, 1, 0} : normals[i];
         const xmesh::mesh::Color c = mesh.colored() ? mesh.colors[i] : xmesh::mesh::Color{184, 184, 184};
 
-        data.insert(data.end(), {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z),
+        vertices.insert(vertices.end(), {static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(p.z),
             static_cast<float>(n.x), static_cast<float>(n.y), static_cast<float>(n.z), uv[0], uv[1],
             c[0] / 255.0F, c[1] / 255.0F, c[2] / 255.0F});
     };
 
     if (cloud) {
-        data.reserve(mesh.positions.size() * STRIDE);
+        vertices.reserve(mesh.positions.size() * STRIDE);
         for (std::size_t i = 0; i < mesh.positions.size(); ++i)
             push(i, {0, 0});
         this->_ranges.push_back({0, static_cast<int>(mesh.positions.size()), nullptr});
     } else {
-        data.reserve(mesh.triangles.size() * 3 * STRIDE);
+        vertices.reserve(mesh.triangles.size() * 3 * STRIDE);
         for (std::size_t m = 0; m < std::max<std::size_t>(textured ? mesh.textures.size() : 1, 1); ++m) {
-            const int first = static_cast<int>(data.size() / STRIDE);
+            const int first = static_cast<int>(vertices.size() / STRIDE);
 
             for (std::size_t t = 0; t < mesh.triangles.size(); ++t) {
                 if (textured && !mesh.materials.empty() && mesh.materials[t] != m) continue;
@@ -157,7 +157,7 @@ void xmesh::ui::ModelView::upload_(void)
                     push(mesh.triangles[t][c], textured ? mesh.uvs[t * 3 + c] : xmesh::mesh::Uv{0, 0});
             }
 
-            Range range = {first, static_cast<int>(data.size() / STRIDE) - first, nullptr};
+            Range range = {first, static_cast<int>(vertices.size() / STRIDE) - first, nullptr};
 
             if (textured) {
                 const std::string& file = mesh.textures[m].data;
@@ -172,7 +172,7 @@ void xmesh::ui::ModelView::upload_(void)
     const QOpenGLVertexArrayObject::Binder binder(&this->_array);
 
     this->_buffer.bind();
-    this->_buffer.allocate(data.data(), static_cast<int>(data.size() * sizeof(float)));
+    this->_buffer.allocate(vertices.data(), static_cast<int>(vertices.size() * sizeof(float)));
 
     const int stride = STRIDE * sizeof(float);
     const int sizes[4] = {3, 3, 2, 3};
