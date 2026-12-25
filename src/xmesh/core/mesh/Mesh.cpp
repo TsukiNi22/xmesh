@@ -118,6 +118,12 @@ void xmesh::mesh::keep_triangles(xmesh::mesh::Mesh& mesh, const std::vector<bool
     mesh.triangles.resize(out);
     if (materials) mesh.materials.resize(out);
     if (textured) mesh.uvs.resize(out * 3);
+    // A surface with nothing kept is empty, not the cloud of its old points
+    if (out == 0 && !keep.empty()) {
+        mesh.positions.clear();
+        mesh.colors.clear();
+        return;
+    }
     xmesh::mesh::drop_unused_positions(mesh);
 }
 
