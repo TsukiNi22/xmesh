@@ -13,10 +13,28 @@
         return `${size.map(v => (v * 100).toFixed(1)).join(" × ")} cm`;
     }
 
+    /* Shown when the projects are too many to be all in sight */
+    let filter = null;
+
+    function filterList() {
+        const words = filter.value.trim().toLowerCase();
+
+        for (const button of $("projects").querySelectorAll("button"))
+            button.hidden = !button.textContent.toLowerCase().includes(words);
+    }
+
     function drawList() {
         const side = $("projects");
 
-        side.replaceChildren(...state.projects.map(project => x.h("button", {
+        if (!filter) {
+            filter = x.h("input", { type: "search", class: "input", oninput: filterList });
+            side.append(filter);
+        }
+        filter.placeholder = x.i18n.t("search");
+        filter.setAttribute("aria-label", x.i18n.t("search"));
+        filter.hidden = state.projects.length <= 8;
+        for (const button of side.querySelectorAll("button")) button.remove();
+        side.append(...state.projects.map(project => x.h("button", {
             type: "button",
             text: project.name,
             title: project.error,
@@ -26,6 +44,7 @@
                 window.location.hash = project.name;
             },
         })));
+        filterList();
         $("empty").textContent = x.i18n.t(state.projects.length ? "empty" : "empty.none");
     }
 
@@ -70,6 +89,10 @@
         if (mine) $("progress").textContent = `${state.build.step || ""} ${state.build.total ? `${state.build.done}/${state.build.total}` : ""}`;
         else if (running()) $("progress").textContent = x.i18n.t("build.other", { name: state.build.project });
 
+        /* Without a model there is nothing to look at, measure or export: what to do next is said instead */
+        $("next").hidden = project.built || mine;
+        $("next").textContent = x.i18n.t(project.photos > 0 ? "next.build" : "next.photos");
+        for (const id of ["viewer", "viewHelp", "measureCard", "exporting", "cleaning"]) $(id).hidden = !project.built;
         $("unscaled").hidden = scaled || !project.built;
         $("download").setAttribute("aria-disabled", String(!project.built));
         $("download").href = query("/api/export", { format: $("format").value, unit: $("exportUnit").value });

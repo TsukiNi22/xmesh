@@ -19,13 +19,18 @@
     }
 
     function drawScale() {
-        for (const method of ["distance", "reference", "marker"]) $(method).hidden = state.method !== method;
-        $("hint").textContent = x.i18n.t(`hint.${state.method}`);
-        $("segments").replaceChildren(...(state.method === "distance" ? state.segments : []).map(segment => x.h("li", { text: segment.shown })));
+        /* Before a model only the side of the printed markers can be told: the other ways pick points on it */
+        const built = state.current.built;
+        const chosen = built ? state.method : "marker";
+
+        for (const method of ["distance", "reference", "marker"]) $(method).hidden = chosen !== method;
+        for (const id of ["methods", "clear"]) $(id).hidden = !built;
+        $("hint").textContent = x.i18n.t(`hint.${chosen}`);
+        $("segments").replaceChildren(...(chosen === "distance" ? state.segments : []).map(segment => x.h("li", { text: segment.shown })));
 
         const ready = { distance: state.segments.length > 0, reference: state.points.length === 4, marker: Number($("side").value) > 0 };
 
-        $("apply").disabled = !ready[state.method] || running() || (state.method !== "marker" && !state.current.built);
+        $("apply").disabled = !ready[chosen] || running();
 
         // A server built without OpenCV reads no marker: the method is greyed, with the reason
         const marker = $("methods").querySelector('[data-choice="marker"]');
@@ -34,6 +39,7 @@
         marker.disabled = missing;
         marker.title = missing ? x.i18n.t("marker.missing") : "";
         $("markerMissing").hidden = !missing;
+        $("scaling").hidden = !built && Boolean(missing);
         drawMarks();
     }
 

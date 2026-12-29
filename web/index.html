@@ -19,7 +19,7 @@
         <nav class="sidebar" id="projects" data-i18n-label="projects"></nav>
         <main class="main">
             <div class="page">
-                <p class="muted" id="empty" data-i18n="empty">Choose a project.</p>
+                <p class="muted" id="empty">Choose a project.</p>
                 <div class="stack" id="project" hidden>
                     <div class="page-head">
                         <h1 id="name"></h1>
@@ -33,14 +33,15 @@
                         <button type="button" class="btn ghost" id="cloud" data-i18n="splats.show" aria-pressed="false" hidden>Show splat points</button>
                         <span class="muted" id="progress" role="status"></span>
                     </div>
-                    <div class="viewer">
+                    <p class="note" id="next" hidden></p>
+                    <div class="viewer" id="viewer">
                         <canvas id="scene" tabindex="0" data-i18n-label="view.label"></canvas>
                         <canvas id="marks" aria-hidden="true"></canvas>
                         <button type="button" class="btn" id="fit" data-i18n="view.fit">Fit</button>
                     </div>
-                    <p class="muted" data-i18n="view.help"></p>
+                    <p class="muted" id="viewHelp" data-i18n="view.help"></p>
                     <div class="grid">
-                        <section class="card">
+                        <section class="card" id="scaling">
                             <div class="card-head"><h2 data-i18n="scale">Scale</h2></div>
                             <div class="card-body stack">
                                 <div id="methods"></div>
@@ -64,7 +65,7 @@
                                 </div>
                             </div>
                         </section>
-                        <section class="card">
+                        <section class="card" id="measureCard">
                             <div class="card-head"><h2 data-i18n="measure">Measure</h2></div>
                             <div class="card-body stack">
                                 <p class="muted" data-i18n="measure.hint"></p>
@@ -104,7 +105,7 @@
                                 </div>
                             </div>
                         </section>
-                        <section class="card">
+                        <section class="card" id="exporting">
                             <div class="card-head"><h2 data-i18n="export">Export</h2></div>
                             <div class="card-body stack">
                                 <label class="field"><span data-i18n="format">Format</span><select class="select" id="format"><option value="glb">GLB</option><option value="obj">OBJ</option><option value="ply">PLY</option><option value="stl">STL</option><option value="splat" data-i18n="format.splat">Splats (.splat)</option><option value="splat-ply" data-i18n="format.splat.ply">Splats (.ply)</option></select></label>
@@ -113,7 +114,7 @@
                                 <div class="row"><a class="btn" id="download" data-i18n="download" download>Download</a></div>
                             </div>
                         </section>
-                        <section class="card">
+                        <section class="card" id="cleaning">
                             <div class="card-head"><h2 data-i18n="clean">Clean up</h2></div>
                             <div class="card-body stack">
                                 <div id="steps"></div>
