@@ -1,10 +1,15 @@
 // The plain Java of the application: the guide, the walk, the pictures of ARCore and the capture file
 package io.github.tsukini22.xmesh;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.zip.ZipFile;
 
 public final class GuideCheck {
 	private static int failures = 0;
@@ -15,7 +20,33 @@ public final class GuideCheck {
 		++failures;
 	}
 
-	public static void main(String[] args) {
+	// Every file of a capture is written whole or not at all, and a half written photo is never packed
+	private static void files() throws IOException {
+		File folder = Files.createTempDirectory("xcap").toFile();
+		File images = new File(folder, "images");
+		File archive = new File(folder.getPath() + ".xcap");
+		String text = "\u00e9 \u20ac \ud83d\ude00 e\u0301";
+
+		images.mkdir();
+		XcapWriter.write(new File(folder, "manifest.toml"), text);
+		XcapWriter.write(new File(folder, "camera.json"), new byte[0]);
+		XcapWriter.write(new File(images, "0001.jpg"), new byte[1 << 20]);
+		Files.write(new File(images, "0002.jpg.part").toPath(), new byte[3]);
+		check(Arrays.equals(Files.readAllBytes(new File(folder, "manifest.toml").toPath()), text.getBytes(StandardCharsets.UTF_8)), "text written whole");
+		check(!new File(images, "0001.jpg.part").exists(), "no partial file left");
+		XcapWriter.pack(folder, archive);
+		try (ZipFile zip = new ZipFile(archive)) {
+			check(zip.getEntry("images/0001.jpg").getSize() == 1 << 20, "the photo is packed whole");
+			check(zip.getEntry("images/0002.jpg.part") == null, "a half written photo is not packed");
+		}
+		for (File file: images.listFiles()) file.delete();
+		images.delete();
+		for (File file: folder.listFiles()) file.delete();
+		folder.delete();
+		archive.delete();
+	}
+
+	public static void main(String[] args) throws IOException {
 		float[] down = {1, 0, 0, 0, 1, 0, 0, 0, 1}; // lying flat: the camera looks at the floor
 		double[] direction = Guide.direction(down);
 
@@ -84,6 +115,8 @@ public final class GuideCheck {
 
 		poses.put("0001.jpg", new float[]{1, 2.5f, -3});
 		check(XcapWriter.poses(poses).equals("{\"images\": {\"0001.jpg\": [1.0, 2.5, -3.0]}}\n"), "poses");
+
+		files();
 
 		if (failures > 0) System.exit(1);
 		System.out.println("ok");

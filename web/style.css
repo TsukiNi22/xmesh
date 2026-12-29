@@ -17,3 +17,8 @@ ul.plain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ga
 #measured dd:nth-child(odd) { grid-column: 1 / -1; } /* a note, without a name before it */
 #measuring[aria-pressed="true"], #heightNext[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .seg button:disabled { opacity: 0.5; cursor: default; }
+/* The transfer under way stays in sight while the page scrolls */
+.transfer { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+.transfer p { margin: 0; }
+.transfer p:empty { display: none; }
+.transfer progress { display: block; width: 100%; accent-color: var(--accent); }

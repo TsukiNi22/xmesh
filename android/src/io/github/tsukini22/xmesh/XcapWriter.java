@@ -46,9 +46,20 @@ final class XcapWriter {
 	}
 
 	static void write(File file, String text) throws IOException {
-		try (FileOutputStream out = new FileOutputStream(file)) {
-			out.write(text.getBytes(StandardCharsets.UTF_8));
+		write(file, text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	// The file appears once it is whole: an application stopped or a phone full never leaves half of it
+	static void write(File file, byte[] data) throws IOException {
+		File partial = new File(file.getPath() + ".part");
+
+		try (FileOutputStream out = new FileOutputStream(partial)) {
+			out.write(data);
+		} catch (IOException e) {
+			partial.delete();
+			throw e;
 		}
+		if (!partial.renameTo(file)) throw new IOException("not written: " + file.getName());
 	}
 
 	// folder: manifest.toml, camera.json, images/ and, when there are, poses.json, background.jpg and preview.ply.
@@ -70,7 +81,8 @@ final class XcapWriter {
 
 			if (images == null) throw new IOException("no photo");
 			Arrays.sort(images);
-			for (File image: images) store(zip, image, "images/" + image.getName());
+			for (File image: images)
+				if (image.getName().endsWith(".jpg")) store(zip, image, "images/" + image.getName()); // not a half written one
 		} catch (IOException e) {
 			partial.delete();
 			throw e;

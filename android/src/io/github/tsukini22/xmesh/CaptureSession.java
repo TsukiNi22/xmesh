@@ -50,9 +50,7 @@ final class CaptureSession {
 
 		File photo = new File(images, photo(number));
 
-		try (FileOutputStream out = new FileOutputStream(photo)) {
-			out.write(jpeg);
-		}
+		XcapWriter.write(photo, jpeg);
 		return photo;
 	}
 
@@ -69,9 +67,7 @@ final class CaptureSession {
 	// The scene without the object (turntable), one a capture: the last one taken
 	void writeBackground(byte[] jpeg) throws IOException {
 		if (!this._folder.isDirectory() && !this._folder.mkdirs()) throw new IOException("folder not made");
-		try (FileOutputStream out = new FileOutputStream(new File(this._folder, "background.jpg"))) {
-			out.write(jpeg);
-		}
+		XcapWriter.write(new File(this._folder, "background.jpg"), jpeg);
 	}
 
 	// The surface the depth sensor saw during this walk. Nothing seen: the file of an earlier walk goes, its frame being another

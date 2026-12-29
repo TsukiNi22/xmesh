@@ -5,7 +5,7 @@ window.xmesh = window.xmesh || {};
 
 (function (x, xmesh) {
     const $ = id => document.getElementById(id);
-    const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null,
+    const state = { projects: [], current: null, method: "distance", points: [], segments: [], steps: {}, build: null, polling: null, delay: 0,
         measuring: false, heightNext: false, height: null, cloud: false,
         comparison: null, shown: null };
 

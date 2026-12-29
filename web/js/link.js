@@ -37,17 +37,73 @@ window.xmesh = window.xmesh || {};
         "lost": { en: "The connection was closed.", fr: "La connexion a été fermée." },
         "expired": { en: "Type the pairing code again.", fr: "Saisissez à nouveau le code d'appairage." },
         "download.cut": { en: "The file did not arrive whole.", fr: "Le fichier n'est pas arrivé en entier." },
+        "download.progress": { en: "Fetching the file: {percent} %", fr: "Récupération du fichier : {percent} %" },
+        "download.again": { en: "Already being fetched.", fr: "Récupération déjà en cours." },
+        "upload.failed": { en: "{name} was not sent: {reason}", fr: "{name} n'a pas été envoyé : {reason}" },
+        "download.failed": { en: "{name} was not saved: {reason}", fr: "{name} n'a pas été enregistré : {reason}" },
+        "upload.busy": { en: "A file is already being sent.", fr: "Un fichier est déjà en cours d'envoi." },
+        "retry": { en: "Connection lost. Trying again in {seconds} s…", fr: "Connexion perdue. Nouvel essai dans {seconds} s…" },
+        "offline": { en: "The computer does not answer. Trying again…", fr: "L'ordinateur ne répond pas. Nouvel essai…" },
+        "jobs.loading": { en: "Loading…", fr: "Chargement…" },
     });
 
     const $ = id => document.getElementById(id);
     const native = window.xmeshNative || null; // the Android application
-    const state = { token: "", jobs: [], polling: null };
+    const state = {
+        token: "", jobs: [], loaded: false, polling: null, delay: 0, drawn: "",
+        uploads: new Map(), sending: false, resume: false, fetching: new Set(), phone: new Set(),
+    };
+    const PATIENCE = 600000; // ms without one answer, then given up
     let view = null;
 
     const failed = error => x.toast(error.message, "danger", 6000);
-    const status = text => {
+    const status = (text, percent) => {
         $("status").textContent = text;
+        $("progress").hidden = percent === undefined;
+        if (percent !== undefined) $("progress").value = percent;
     };
+    const retrying = seconds => {
+        $("status").textContent = x.i18n.t("retry", { seconds });
+    };
+
+    /* A wait cut short when the network or the page comes back */
+    function pause(delay) {
+        return new Promise(resolve => {
+            const end = () => {
+                clearTimeout(timer);
+                window.removeEventListener("online", end);
+                document.removeEventListener("visibilitychange", seen);
+                resolve();
+            };
+            const seen = () => {
+                if (!document.hidden) end();
+            };
+            const timer = setTimeout(end, delay);
+
+            window.addEventListener("online", end);
+            document.addEventListener("visibilitychange", seen);
+        });
+    }
+
+    /* The network or the computer, not a refusal: worth another try */
+    const passing = error => error instanceof TypeError || error.name === "TimeoutError" || error.name === "AbortError"
+        || [408, 429, 500, 502, 503, 504].includes(error.status);
+
+    async function patient(action) {
+        const end = Date.now() + PATIENCE;
+        let delay = 1000;
+
+        for (;;) {
+            try {
+                return await action();
+            } catch (error) {
+                if (!passing(error) || Date.now() > end) throw error;
+                retrying(Math.round(delay / 1000));
+                await pause(delay);
+                delay = Math.min(delay * 2, 30000);
+            }
+        }
+    }
 
     function system() {
         const agent = navigator.userAgent;
@@ -67,15 +123,19 @@ window.xmesh = window.xmesh || {};
         return new Promise((resolve, reject) => {
             const socket = new WebSocket(`wss://${window.location.host}/link`);
             let settled = false;
+            let timer = null;
             const end = error => {
                 if (settled) return;
                 settled = true;
+                clearTimeout(timer);
                 socket.close();
                 if (error) reject(error);
                 else resolve();
             };
 
             status(x.i18n.t("connecting"));
+            /* 60 s for the yes on the computer, and the way there */
+            timer = setTimeout(() => end(new Error(x.i18n.t("offline"))), 75000);
             socket.onopen = () => socket.send(JSON.stringify({
                 t: "hello",
                 device: x.store.get("xmesh.device", ""),
@@ -104,6 +164,8 @@ window.xmesh = window.xmesh || {};
     function pair() {
         state.token = "";
         clearTimeout(state.polling);
+        /* Asked already: what is being typed stays */
+        if ($("work").hidden && $("pair").firstChild) return;
         $("work").hidden = true;
         $("pair").replaceChildren(x.pairEntry(async code => {
             try {
@@ -116,23 +178,26 @@ window.xmesh = window.xmesh || {};
     }
 
     /* A request with the token. An expired token brings back to the code */
-    async function api(path, options = {}) {
+    async function api(path, options = {}, limit = 20000) {
         const headers = Object.assign({ Authorization: `Bearer ${state.token}` }, options.headers);
-        const response = await fetch(path, Object.assign({}, options, { headers }));
+        const signal = AbortSignal.timeout ? AbortSignal.timeout(limit) : undefined;
+        const response = await fetch(path, Object.assign({ signal }, options, { headers }));
 
-        if (response.status === 401) {
-            pair();
-            throw new Error(x.i18n.t("expired"));
-        }
-        if (!response.ok) {
-            const body = await response.json().catch(() => null);
+        if (response.ok) return response;
 
-            throw new Error(body && body.error ? body.error : `HTTP ${response.status}`);
-        }
-        return response;
+        const body = await response.json().catch(() => null);
+        const expired = response.status === 401;
+
+        if (expired) pair();
+
+        const error = new Error(expired ? x.i18n.t("expired") : body && body.error ? body.error : `HTTP ${response.status}`);
+
+        error.status = response.status;
+        error.body = body;
+        throw error;
     }
 
-    const json = async (path, options) => (await api(path, options)).json();
+    const json = async (path, options, limit) => (await api(path, options, limit)).json();
 
     /* A file of the node comes in pieces: asked until its announced size is there */
     async function fetchFile(path) {
@@ -141,45 +206,106 @@ window.xmesh = window.xmesh || {};
         let size = 0;
 
         do {
-            const response = await api(`${path}?offset=${offset}`);
-            const piece = await response.arrayBuffer();
+            const piece = await patient(async () => {
+                const response = await api(`${path}?offset=${offset}`, {}, 120000);
 
-            if (!pieces.length) size = Number(response.headers.get("X-File-Size"));
-            if (!piece.byteLength && offset < size) throw new Error(x.i18n.t("download.cut"));
-            pieces.push(piece);
-            offset += piece.byteLength;
+                return { size: response.headers.get("X-File-Size"), data: await response.arrayBuffer() };
+            });
+
+            if (piece.size === null) throw new Error(x.i18n.t("download.cut"));
+            if (!pieces.length) size = Number(piece.size);
+            if (!piece.data.byteLength && offset < size) throw new Error(x.i18n.t("download.cut"));
+            pieces.push(piece.data);
+            offset += piece.data.byteLength;
+            if (offset < size) status(x.i18n.t("download.progress", { percent: Math.floor(offset * 100 / size) }), offset * 100 / size);
         } while (offset < size);
+        status("");
         return new Blob(pieces);
     }
 
-    async function send(file) {
-        const started = await json("/api/upload", { method: "POST", body: JSON.stringify({ name: file.name, size: file.size }) });
-        let offset = started.offset;
-
-        while (offset < file.size) {
-            status(x.i18n.t("upload.progress", { name: file.name, percent: Math.floor(offset * 100 / file.size) }));
-
-            const answer = await json(`/api/upload/${started.id}?offset=${offset}`, { method: "POST", body: file.slice(offset, offset + started.chunk) });
-
-            offset = answer.offset;
+    /* One fetch per file at once, its button greyed meanwhile */
+    async function once(key, action) {
+        if (state.fetching.has(key)) {
+            x.toast(x.i18n.t("download.again"), "warn");
+            return;
         }
-        await json(`/api/finish/${started.id}`, { method: "POST" });
-        status(x.i18n.t("upload.done", { name: file.name }));
-        await refresh();
+        state.fetching.add(key);
+        drawJobs();
+        try {
+            await action();
+        } catch (error) {
+            status("");
+            throw error;
+        } finally {
+            state.fetching.delete(key);
+            drawJobs();
+        }
+    }
+
+    /* Goes on where it stopped: after a cut, a new code, or a second press on Send */
+    async function send(file) {
+        const key = [file.name, file.size, file.lastModified].join("\n");
+        let restarted = false;
+
+        for (;;) {
+            try {
+                let upload = state.uploads.get(key);
+
+                if (!upload) {
+                    upload = await patient(() => json("/api/upload", { method: "POST", body: JSON.stringify({ name: file.name, size: file.size }) }));
+                    state.uploads.set(key, upload);
+                }
+                while (upload.offset < file.size) {
+                    const percent = Math.floor(upload.offset * 100 / file.size);
+
+                    status(x.i18n.t("upload.progress", { name: file.name, percent }), percent);
+                    upload.offset = await patient(async () => {
+                        try {
+                            const piece = file.slice(upload.offset, upload.offset + upload.chunk);
+
+                            return (await json(`/api/upload/${upload.id}?offset=${upload.offset}`, { method: "POST", body: piece }, 120000)).offset;
+                        } catch (error) {
+                            /* Arrived already, its answer lost */
+                            if (error.status === 409 && error.body) return error.body.offset;
+                            throw error;
+                        }
+                    });
+                }
+                status(x.i18n.t("upload.progress", { name: file.name, percent: 100 }), 100);
+                await patient(() => json(`/api/finish/${upload.id}`, { method: "POST" }, 120000));
+                state.uploads.delete(key);
+                return;
+            } catch (error) {
+                /* The computer restarted or dropped it: once again from the start */
+                if (error.message !== "unknown upload" || restarted) throw error;
+                restarted = true;
+                state.uploads.delete(key);
+            }
+        }
     }
 
     async function upload() {
         const file = $("file").files[0];
 
+        if (state.sending) return;
         if (!file) {
             x.toast(x.i18n.t("upload.none"), "warn");
             return;
         }
+        state.sending = true;
         $("upload").disabled = true;
         try {
             await send(file);
             $("file").value = "";
+            status(x.i18n.t("upload.done", { name: file.name }));
+            refresh().catch(failed);
+        } catch (error) {
+            /* The file stays chosen: Send again goes on where it stopped */
+            state.resume = error.status === 401;
+            status(x.i18n.t("upload.failed", { name: file.name, reason: error.message }));
+            throw error;
         } finally {
+            state.sending = false;
             $("upload").disabled = false;
         }
     }
@@ -191,11 +317,13 @@ window.xmesh = window.xmesh || {};
             return;
         }
 
-        const model = await xmesh.parseGlb(await (await fetchFile(`/api/result/${job.id}`)).arrayBuffer());
+        await once(`show ${job.id}`, async () => {
+            const model = await xmesh.parseGlb(await (await fetchFile(`/api/result/${job.id}`)).arrayBuffer());
 
-        $("model").hidden = false;
-        view.load(model);
-        $("model").scrollIntoView();
+            $("model").hidden = false;
+            view.load(model);
+            $("model").scrollIntoView();
+        });
     }
 
     /* A link cannot carry the token: the file is fetched, then given to the browser */
@@ -205,10 +333,12 @@ window.xmesh = window.xmesh || {};
             return;
         }
 
-        const url = URL.createObjectURL(await fetchFile(path));
+        await once(path, async () => {
+            const url = URL.createObjectURL(await fetchFile(path));
 
-        x.h("a", { href: url, download: name }).click();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+            x.h("a", { href: url, download: name }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        });
     }
 
     async function cancel(job) {
@@ -221,29 +351,46 @@ window.xmesh = window.xmesh || {};
         const running = job.state === "waiting" || job.state === "running";
         const percent = job.total ? ` ${Math.floor(job.done * 100 / job.total)} %` : "";
         const facts = [x.i18n.t(`state.${job.state}`), job.state === "running" ? `${job.step}${percent}` : "", job.error];
-        const button = (label, action, kind) => x.button(x.i18n.t(label), { kind, onclick: () => action().catch(failed) });
+        const button = (label, action, kind, key) => x.button(x.i18n.t(label),
+            { kind, disabled: state.fetching.has(key), onclick: () => action().catch(failed) });
 
         return x.h("li", {},
             x.h("strong", { text: job.project || job.name }),
             x.h("span", { class: "muted", text: facts.filter(Boolean).join(" · ") }),
             x.h("span", { class: "spacer" }),
-            job.state === "done" && button("show", () => show(job), "primary"),
-            job.state === "done" && button("save", () => save(`/api/result/${job.id}`, `${job.project || job.id}.glb`)),
-            (job.state === "done" || job.state === "failed") && button("log", () => save(`/api/log/${job.id}`, `${job.project || job.id}.log`), "ghost"),
+            job.state === "done" && button("show", () => show(job), "primary", `show ${job.id}`),
+            job.state === "done" && button("save", () => save(`/api/result/${job.id}`, `${job.project || job.id}.glb`), "", `/api/result/${job.id}`),
+            (job.state === "done" || job.state === "failed") && button("log", () => save(`/api/log/${job.id}`, `${job.project || job.id}.log`), "ghost", `/api/log/${job.id}`),
             running && button("stop", () => cancel(job), "danger"));
     }
 
     function drawJobs() {
-        const empty = () => x.h("li", { class: "muted", text: x.i18n.t("jobs.none") });
+        /* Drawn again only when it changes: a redraw takes the focus of the keyboard away */
+        const key = JSON.stringify([state.loaded, state.jobs, [...state.fetching], x.i18n.lang()]);
+        const empty = () => x.h("li", { class: "muted", text: x.i18n.t(state.loaded ? "jobs.none" : "jobs.loading") });
 
+        if (key === state.drawn) return;
+        state.drawn = key;
         $("jobs").replaceChildren(...(state.jobs.length ? state.jobs.map(row) : [empty()]));
     }
 
+    /* Asked again and again, more slowly while the computer does not answer */
     async function refresh() {
         clearTimeout(state.polling);
-        state.jobs = (await json("/api/jobs")).jobs;
-        drawJobs();
-        state.polling = setTimeout(() => refresh().catch(failed), 3000);
+        if (!state.token) return;
+        try {
+            state.jobs = (await json("/api/jobs")).jobs;
+            state.loaded = true;
+            state.delay = 0;
+            drawJobs();
+        } catch (error) {
+            if (error.status === 401) throw error;
+            state.delay = Math.min(state.delay ? state.delay * 2 : 1000, 30000);
+            if (!passing(error)) failed(error);
+        }
+        $("offline").hidden = !state.delay;
+        clearTimeout(state.polling);
+        state.polling = setTimeout(() => refresh().catch(failed), state.delay || 3000);
     }
 
     async function removeCapture(name) {
@@ -261,10 +408,18 @@ window.xmesh = window.xmesh || {};
             x.h("strong", { text: capture.name }),
             x.h("span", { class: "muted", text: `${(capture.size / 1048576).toFixed(1)} MB` }),
             x.h("span", { class: "spacer" }),
-            x.button(x.i18n.t("upload"), { kind: "primary", onclick: () => native.send(capture.name, state.token) }),
-            x.button(x.i18n.t("delete"), { kind: "danger", onclick: () => removeCapture(capture.name).catch(failed) }));
+            x.button(x.i18n.t("upload"), { kind: "primary", disabled: state.phone.has(capture.name), onclick: () => sendCapture(capture.name) }),
+            x.button(x.i18n.t("delete"), { kind: "danger", disabled: state.phone.has(capture.name), onclick: () => removeCapture(capture.name).catch(failed) }));
 
         $("captures").replaceChildren(...(captures.length ? captures.map(line) : [x.h("li", { class: "muted", text: x.i18n.t("phone.none") })]));
+    }
+
+    /* Sent by the application, which keeps on when the page is left */
+    function sendCapture(name) {
+        if (state.phone.has(name)) return;
+        state.phone.add(name);
+        drawCaptures();
+        native.send(name, state.token);
     }
 
     async function enter() {
@@ -272,20 +427,47 @@ window.xmesh = window.xmesh || {};
         $("work").hidden = false;
         $("phone").hidden = !native;
         drawCaptures();
+        state.drawn = "";
+        drawJobs();
         await refresh();
+        if (state.resume) {
+            state.resume = false;
+            upload().catch(failed);
+        }
     }
 
     /* Called by the Android application */
-    xmesh.nativeProgress = (name, percent) => status(x.i18n.t("upload.progress", { name, percent }));
+    const settled = name => {
+        state.phone.delete(name);
+        drawCaptures();
+    };
+
+    xmesh.nativeProgress = (name, percent) => {
+        state.phone.add(name);
+        status(x.i18n.t("upload.progress", { name, percent }), percent);
+    };
+    xmesh.nativeWaiting = (name, seconds) => retrying(seconds);
     xmesh.nativeSent = name => {
+        settled(name);
         status(x.i18n.t("upload.done", { name }));
         refresh().catch(failed);
     };
-    xmesh.nativeFailed = message => {
-        status("");
-        failed(new Error(message));
+    xmesh.nativeFailed = (name, reason) => {
+        settled(name);
+        status(x.i18n.t("upload.failed", { name, reason }));
+        failed(new Error(reason));
+        refresh().catch(failed); /* a pairing which is over asks for a new one */
     };
-    xmesh.nativeSaved = name => x.toast(x.i18n.t("saved", { name }), "ok");
+    xmesh.nativeDownloading = percent => status(x.i18n.t("download.progress", { percent }), percent);
+    xmesh.nativeSaved = name => {
+        status("");
+        x.toast(x.i18n.t("saved", { name }), "ok");
+    };
+    xmesh.nativeNotSaved = (name, reason) => {
+        status(x.i18n.t("download.failed", { name, reason }));
+        refresh().catch(failed);
+    };
+    xmesh.nativeError = reason => failed(new Error(reason));
 
     function switches() {
         $("switches").replaceChildren(x.languageSwitch(), x.themeSwitch());
@@ -305,9 +487,16 @@ window.xmesh = window.xmesh || {};
             drawCaptures();
         });
         x.theme.onChange(() => view && view.redraw());
-        /* Back from the capture screen of the application */
+        /* Back from the capture screen of the application, or from sleep */
         document.addEventListener("visibilitychange", () => {
-            if (!document.hidden && state.token) drawCaptures();
+            if (document.hidden || !state.token) return;
+            drawCaptures();
+            refresh().catch(failed);
+        });
+        window.addEventListener("online", () => refresh().catch(failed));
+        /* A file under way would be lost with the page */
+        window.addEventListener("beforeunload", event => {
+            if (state.sending) event.preventDefault();
         });
         $("upload").addEventListener("click", () => upload().catch(failed));
         $("fit").addEventListener("click", () => view && view.fit());

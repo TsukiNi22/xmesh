@@ -27,6 +27,7 @@
         "build.other": { en: "Another project is being built: {name}", fr: "Un autre projet est en reconstruction : {name}" },
         "build.done": { en: "Model built", fr: "Modèle reconstruit" },
         "build.failed": { en: "Build failed: {error}", fr: "Échec de la reconstruction : {error}" },
+        "server.lost": { en: "xmesh does not answer. Trying again…", fr: "xmesh ne répond pas. Nouvel essai…" },
         "build.cancelled": { en: "Build cancelled: the next one goes on from the last finished step.", fr: "Reconstruction annulée : la suivante reprend à la dernière étape finie." },
         "splats.train": { en: "Train splats", fr: "Entraîner les splats" },
         "splats.show": { en: "Show splat points", fr: "Voir les points des splats" },

@@ -122,7 +122,17 @@
         const before = running();
 
         clearTimeout(state.polling);
-        state.build = await api("/api/build");
+        try {
+            state.build = await api("/api/build");
+        } catch (error) {
+            /* No answer while a build is followed: it goes on in xmesh, asked again more slowly */
+            if (!before || !(error instanceof TypeError)) throw error;
+            state.delay = Math.min(state.delay ? state.delay * 2 : 1000, 10000);
+            $("progress").textContent = x.i18n.t("server.lost");
+            state.polling = setTimeout(() => follow().catch(failed), state.delay);
+            return;
+        }
+        state.delay = 0;
         if (running()) state.polling = setTimeout(() => follow().catch(failed), 1000);
         else if (before) {
             const built = state.build.kind === "build";

@@ -19,7 +19,11 @@
         <main class="main">
             <div class="page stack">
                 <section class="stack" id="pair"></section>
-                <p class="muted" id="status" role="status"></p>
+                <div class="callout warn" id="offline" role="alert" data-i18n="offline" hidden>The computer does not answer. Trying again…</div>
+                <div class="transfer">
+                    <p class="muted" id="status" role="status"></p>
+                    <progress id="progress" max="100" hidden></progress>
+                </div>
                 <div class="stack" id="work" hidden>
                     <section class="card" id="phone" hidden>
                         <div class="card-head"><h2 data-i18n="phone">This phone</h2></div>
