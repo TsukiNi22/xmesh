@@ -30,6 +30,7 @@ File Description:
 #include <QStandardItemModel>
 #include <QInputDialog>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QComboBox>
 #include <QLineEdit>
 #include <array>
@@ -80,9 +81,36 @@ void xmesh::ui::MainWindow::import_(void)
     if (!this->_project || this->_job) return;
 
     const QStringList files = QFileDialog::getOpenFileNames(this, this->tr_("capture.import"), {},
-        this->tr_("capture.files") + " (*.jpg *.jpeg *.png *.mp4 *.mov *.mkv *.webm *.avi)");
+        this->tr_("capture.files") + " (*.jpg *.jpeg *.png *.mp4 *.mov *.mkv *.webm *.avi *.xcap)");
 
+    this->importFiles_(files);
+}
+
+void xmesh::ui::MainWindow::importCapture_(const QString& file)
+{
+    bool accepted = false;
+    const QString name = QInputDialog::getText(this, this->tr_("project.new"), this->tr_("project.name"),
+        QLineEdit::Normal, QFileInfo(file).completeBaseName(), &accepted);
+
+    if (!accepted || name.isEmpty()) return;
+
+    this->guard_([this, &name, &file]() {
+        const xmesh::project::Project imported = xmesh::project::import_project(this->_context.root(),
+            name.toStdString(), file.toStdString());
+
+        this->refresh_();
+        this->select_(imported.name());
+    });
+}
+
+void xmesh::ui::MainWindow::importFiles_(const QStringList& files)
+{
     if (files.isEmpty()) return;
+    if (this->_job) return this->say_(this->tr_("job.busy"), x::ui::Tone::Warn);
+    // A capture file of a phone is a whole project of its own
+    if (files.size() == 1 && files.front().endsWith(".xcap", Qt::CaseInsensitive)) return this->importCapture_(files.front());
+    if (!this->_project) this->create_(); // photos dropped on an empty window
+    if (!this->_project || this->_job) return;
 
     this->guard_([&]() {
         std::vector<std::filesystem::path> sources;

@@ -101,6 +101,14 @@ void xmesh::ui::ModelView::setMarks(std::vector<xmesh::ui::Mark> marks, const bo
     this->update();
 }
 
+void xmesh::ui::ModelView::setWords(const QString& empty, const QString& controls, const QString& unsupported)
+{
+    this->_empty = empty;
+    this->_controls = controls;
+    this->_unsupported = unsupported;
+    this->update();
+}
+
 void xmesh::ui::ModelView::fit(void)
 {
     if (this->_mesh) this->_orbit.fit(xmesh::mesh::bounds(*this->_mesh));
@@ -192,10 +200,13 @@ void xmesh::ui::ModelView::paintGL(void)
 
     this->glClearColor(background.redF(), background.greenF(), background.blueF(), 1.0F);
     this->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // Without OpenGL 3.3 (a virtual machine, no driver) the shaders are not linked: the view stays empty
-    if (!this->_program.isLinked()) return;
+    // Without OpenGL 3.3 (a virtual machine, no driver) the shaders are not linked: said in place of the model
+    if (!this->_program.isLinked() || !this->_mesh) {
+        if (this->_program.isLinked() && this->_dirty) this->upload_();
+        this->drawWords_(this->_program.isLinked());
+        return;
+    }
     if (this->_dirty) this->upload_();
-    if (!this->_mesh) return;
 
     const xmesh::ui::Matrix camera = this->_orbit.camera();
     const xmesh::ui::Matrix projection = this->_orbit.projection(this->width(), this->height());
@@ -216,6 +227,20 @@ void xmesh::ui::ModelView::paintGL(void)
     this->_program.release();
     this->glDisable(GL_DEPTH_TEST);
     this->drawMarks_();
+    this->drawWords_(true);
+}
+
+void xmesh::ui::ModelView::drawWords_(const bool drawable)
+{
+    QPainter painter(this);
+
+    painter.setPen(x::ui::Theme::color(x::design::Color::Muted));
+    if (!this->_mesh)
+        painter.drawText(this->rect().adjusted(24, 24, -24, -24), Qt::AlignCenter | Qt::TextWordWrap, this->_empty);
+    else if (!drawable)
+        painter.drawText(this->rect().adjusted(24, 24, -24, -24), Qt::AlignCenter | Qt::TextWordWrap, this->_unsupported);
+    else
+        painter.drawText(this->rect().adjusted(8, 8, -8, -6), Qt::AlignLeft | Qt::AlignBottom | Qt::TextWordWrap, this->_controls);
 }
 
 void xmesh::ui::ModelView::drawMarks_(void)

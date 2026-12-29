@@ -31,6 +31,7 @@ File Description:
     #include <QOpenGLTexture>                 // QOpenGLTexture
     #include <QOpenGLBuffer>                  // QOpenGLBuffer
     #include <QOpenGLWidget>                  // QOpenGLWidget
+    #include <QString>                        // QString
     #include <functional>                     // std::function
     #include <optional>                       // std::optional
     #include <memory>                         // std::unique_ptr
@@ -75,11 +76,16 @@ class ModelView: public QOpenGLWidget, protected QOpenGLFunctions {
         std::vector<Range> _ranges;
         QPointF _last;
         double _moved = 0; // pixels of the current press
+        /* words drawn over the view */
+        QString _empty; // no model
+        QString _controls; // with a model
+        QString _unsupported; // no OpenGL 3.3
 
         // ---------- Pre-Function -------- //
         /* drawing */
         void upload_(void);
         void drawMarks_(void);
+        void drawWords_(const bool drawable);
 
     protected:
         // ---------- Pre-Function -------- //
@@ -95,6 +101,8 @@ class ModelView: public QOpenGLWidget, protected QOpenGLFunctions {
         // ---------- Pre-Function -------- //
         void setMesh(std::optional<xmesh::mesh::Mesh> mesh, const bool keep_camera = false);
         void setMarks(std::vector<xmesh::ui::Mark> marks, const bool closed);
+        // Never a blank area: what to do without a model, how to move it with one, why it cannot be drawn
+        void setWords(const QString& empty, const QString& controls, const QString& unsupported);
         void fit(void);
 
         // ------------ Function ---------- //

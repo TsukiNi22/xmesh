@@ -40,6 +40,7 @@ File Description:
     #include <functional>                     // std::function
     #include <QCheckBox>                      // QCheckBox
     #include <QComboBox>                      // QComboBox
+    #include <QLineEdit>                      // QLineEdit
     #include <QSpinBox>                       // QSpinBox
     #include <optional>                       // std::optional
     #include <QTimer>                         // QTimer
@@ -67,6 +68,7 @@ class MainWindow: public QMainWindow {
         bool _edited = false; // cleaned or merged since
         bool _turntable = false; // its photos need masks
         bool _splats = false; // splats were trained
+        std::size_t _photos = 0;
 
         /* widgets */
         QListWidget* _list = nullptr;
@@ -82,6 +84,8 @@ class MainWindow: public QMainWindow {
         QWidget* _exportPanel = nullptr;
         QPushButton* _delete = nullptr;
         QPushButton* _new = nullptr;
+        QFrame* _card = nullptr; // photos, model and the task
+        QLineEdit* _search = nullptr; // shown when the projects are many
 
         /* task */
         std::unique_ptr<x::app::Job> _job;
@@ -138,6 +142,10 @@ class MainWindow: public QMainWindow {
         _cold void layout_(void);
         _cold QWidget* panel_(void);
         void refresh_(void);
+        void filter_(void); // the projects that hold the words searched
+        void hints_(void); // the words of the view
+        void restoreGeometry_(void);
+        void saveGeometry_(void);
         void select_(const std::string& name);
         void show_(const bool keep_camera);
         void state_(void); // what can be clicked now
@@ -146,6 +154,9 @@ class MainWindow: public QMainWindow {
         /* tasks */
         void create_(void);
         void import_(void);
+        // `files`: photos, videos, folders, or one capture file which is a project of its own
+        void importFiles_(const QStringList& files);
+        void importCapture_(const QString& file);
         void record_(void);
         void rebuild_(void);
         void train_(void); // the gaussian splats
@@ -189,6 +200,8 @@ class MainWindow: public QMainWindow {
     protected:
         // ---------- Pre-Function -------- //
         void closeEvent(QCloseEvent* event) override;
+        void dragEnterEvent(QDragEnterEvent* event) override;
+        void dropEvent(QDropEvent* event) override;
 
     public:
         // ---------- Constructor --------- //
