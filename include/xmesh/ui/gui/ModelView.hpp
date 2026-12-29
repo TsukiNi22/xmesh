@@ -31,9 +31,9 @@ File Description:
     #include <QOpenGLTexture>                 // QOpenGLTexture
     #include <QOpenGLBuffer>                  // QOpenGLBuffer
     #include <QOpenGLWidget>                  // QOpenGLWidget
-    #include <QString>                        // QString
     #include <functional>                     // std::function
     #include <optional>                       // std::optional
+    #include <QString>                        // QString
     #include <memory>                         // std::unique_ptr
     #include <string>                         // std::string
     #include <vector>                         // std::vector

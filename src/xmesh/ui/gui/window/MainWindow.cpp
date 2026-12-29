@@ -31,13 +31,13 @@ File Description:
 #include "x/app/paths/files.hpp"
 #include <QGuiApplication>
 #include <QDragEnterEvent>
-#include <QDropEvent>
-#include <QMimeData>
 #include <QSignalBlocker>
 #include <QCloseEvent>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QScopeGuard>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QDialog>
 #include <cmath>
 

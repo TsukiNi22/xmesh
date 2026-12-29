@@ -187,7 +187,7 @@ void xmesh::compute::Client::retry_(const std::function<void(void)>& step, const
         try {
             if (broken) this->open_();
             broken = false;
-            step();
+            step(); // xstyle: ignore CPP-UNCHECKED-RETURN
             return;
         } catch (const utils::exception::IException& e) {
             if (e.getCode() != utils::exception::InternalCode::SocketInit) throw;
