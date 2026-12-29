@@ -221,9 +221,12 @@ static int command_export(const xmesh::app::Options& options, const xmesh::proje
 
 static int command_list(const xmesh::app::Options& options, const xmesh::project::Context& context)
 {
+    const std::vector<std::string> names = xmesh::project::list_projects(context.root());
     x::app::Value all = x::app::Value::array();
 
-    for (const std::string& name: xmesh::project::list_projects(context.root())) {
+    if (names.empty() && !options.common.json)
+        std::cerr << "no project yet: xmesh new <name>, or xmesh import <name> <photos>" << std::endl;
+    for (const std::string& name: names) {
         const xmesh::project::Summary summary = xmesh::project::summarize(xmesh::project::open_project(context.root(), name), false);
 
         if (options.common.json) all.push_back(xmesh::project::summary_json(summary));
