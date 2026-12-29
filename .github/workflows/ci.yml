@@ -137,6 +137,131 @@ jobs:
           path: android/build/xmesh.apk
           retention-days: 1
 
+  # Pictures of every screen of the installed package, to be looked at (artifacts shots-*)
+  shots:
+    needs: [decide, packages]
+    if: github.ref_type == 'branch' && (needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      image: fedora:44
+    timeout-minutes: 45
+    steps:
+      - name: Install git, a screen and a browser
+        run: |
+          dnf install -y -q git python3 python3-pip xorg-x11-server-Xvfb openbox xterm xdotool ImageMagick chromium \
+            mesa-dri-drivers dejavu-sans-fonts dejavu-sans-mono-fonts google-noto-color-emoji-fonts
+          pip install -q playwright
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Checkout the package source script of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: linux-packages-rpm
+          path: .packages
+
+      - name: Install the package
+        run: |
+          bash .libx/ci/scripts/add-package-source.sh
+          dnf install -y -q .packages/*.rpm
+
+      - name: Take the pictures
+        run: python3 scripts/shots_linux.py shots
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shots-linux
+          path: shots
+          retention-days: 3
+
+  # The application on an emulator, connected to the package installed in a container beside it
+  shots-android:
+    needs: [decide, packages, android]
+    if: github.ref_type == 'branch' && (needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Checkout the package source script of libx
+        uses: actions/checkout@v5
+        with:
+          repository: TsukiNi22/libx
+          ref: v0.8.0
+          path: .libx
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: linux-packages-rpm
+          path: .packages
+
+      - name: Download the application
+        uses: actions/download-artifact@v7
+        with:
+          name: compiled-packages-android
+          path: .apk
+
+      - name: Start the computer of the phone
+        run: |
+          set -euo pipefail
+          docker run -d --name computer -p 47290:47290 -v "$PWD:/src" fedora:44 sleep infinity
+          docker exec computer bash -c 'dnf install -y -q python3 &&
+            bash /src/.libx/ci/scripts/add-package-source.sh && dnf install -y -q /src/.packages/*.rpm'
+          docker exec -d computer bash -c 'python3 /src/scripts/shots_android.py host /src/link > /src/host.log 2>&1'
+          for _ in $(seq 60); do [ -s link ] && break; sleep 2; done
+          [ -s link ] || { cat host.log; exit 1; }
+
+      - name: Start the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          image="system-images;android-34;default;x86_64"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "$image" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "$image" -d pixel_6 --force
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -camera-back emulated -gpu swiftshader_indirect > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 600 "$adb" wait-for-device || { tail -50 emulator.log; exit 1; }
+          for _ in $(seq 120); do
+            [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 5
+          done
+
+      # The key of the APK is a secret: without it no APK is built and there is nothing to look at
+      - name: Take the pictures
+        run: |
+          adb install -r .apk/xmesh.apk
+          python3 scripts/shots_android.py phone link shots
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: shots-android
+          path: shots
+          retention-days: 3
+
   release:
     needs: [packages, android]
     if: github.ref_type == 'tag'
