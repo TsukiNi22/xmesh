@@ -151,7 +151,9 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
         const xmesh::project::Project project = xmesh::project::open_project(context.root(), name);
 
         std::cout << std::endl << xmesh::project::summary_text(xmesh::project::summarize(project, false))
-            << "i import  c capture  b build  g splats  l clean up  s show sizes  m measure  p floor plan  o compare  e export  d delete  q back"
+            // Two lines: whole on a terminal of 80 columns
+            << "i import   c capture     b build      g splats     l clean up   s show sizes" << std::endl
+            << "m measure  p floor plan  o compare    e export     d delete     q back"
             << std::endl;
 
         const std::optional<std::string> choice = ask(name);
@@ -168,10 +170,11 @@ static void project_menu(const xmesh::project::Context& context, const std::stri
             else if (*choice == "p") floor_plan(project);
             else if (*choice == "o") compare_scans(context, project);
             else if (*choice == "e") export_model(context, project);
-            else if (*choice == "d" && ask("delete " + name + " and everything in it? [y/N]") == "y") {
+            else if (*choice == "d") {
+                if (ask("delete " + name + " and everything in it? [y/N]") != "y") continue;
                 xmesh::project::remove_project(context.root(), name);
                 return;
-            }
+            } else if (!choice->empty()) std::cout << "no such choice: " << *choice << std::endl;
         } catch (const utils::exception::IException& e) {
             std::cerr << e.formated() << std::endl;
         } catch (const std::exception& e) {
@@ -188,7 +191,8 @@ int xmesh::ui::run_tty(xmesh::project::Context& context)
         std::cout << std::endl << "projects in " << context.root().string() << std::endl;
         for (std::size_t i = 0; i < names.size(); ++i)
             std::cout << "  " << i + 1 << "  " << names[i] << std::endl;
-        std::cout << "number to open  n new  q quit" << std::endl;
+        if (names.empty()) std::cout << "  none yet: n makes the first one" << std::endl;
+        std::cout << (names.empty() ? "n new  q quit" : "number to open  n new  q quit") << std::endl;
 
         const std::optional<std::string> choice = ask("xmesh");
         std::size_t number = 0;
@@ -204,7 +208,7 @@ int xmesh::ui::run_tty(xmesh::project::Context& context)
             } else if (std::from_chars(choice->data(), choice->data() + choice->size(), number).ec == std::errc()
                     && number >= 1 && number <= names.size()) {
                 project_menu(context, names[number - 1]);
-            }
+            } else if (!choice->empty()) std::cout << "no such choice: " << *choice << std::endl;
         } catch (const utils::exception::IException& e) {
             std::cerr << e.formated() << std::endl;
         } catch (const std::exception& e) {
