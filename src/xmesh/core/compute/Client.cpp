@@ -276,7 +276,9 @@ void xmesh::compute::Client::open_(void)
     });
 
     const x::app::Value challenge = this->expect_("challenge");
-    std::optional<x::app::Value> answer = auth.answer(challenge, target.code, known ? known->secret : "", true);
+    // The code of the link admits once: a node that knows this computer is answered with its secret
+    const bool remembered = known && !known->secret.empty() && challenge.value("known", false);
+    std::optional<x::app::Value> answer = auth.answer(challenge, remembered ? "" : target.code, known ? known->secret : "", true);
 
     if (!answer) refuse(utils::exception::InternalCode::InvalidArgument, "a pairing code is needed: --code or the link of the node");
     (*answer)["t"] = "auth";
