@@ -9,7 +9,7 @@ window.xmesh = window.xmesh || {};
         "view.fit": { en: "Fit", fr: "Recadrer" },
         "view.none": { en: "This browser has no WebGL 2: no 3D view.", fr: "Ce navigateur n'a pas WebGL 2 : pas de vue 3D." },
         "phone": { en: "This phone", fr: "Ce téléphone" },
-        "phone.scan": { en: "Scan", fr: "Scanner" },
+        "phone.scan": { en: "New capture", fr: "Nouvelle capture" },
         "phone.none": { en: "No capture on this phone yet.", fr: "Aucune capture sur ce téléphone." },
         "send": { en: "Send a capture file", fr: "Envoyer un fichier de capture" },
         "file": { en: "Capture file (.xcap)", fr: "Fichier de capture (.xcap)" },
