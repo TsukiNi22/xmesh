@@ -1,9 +1,11 @@
 // The capture screen: the camera, the live guide (directions covered, blur), the photos kept
 package io.github.tsukini22.xmesh;
 
+import io.github.tsukini22.x.shell.Ui;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -121,6 +123,8 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		this._walk = this.button(setup, tr("Walk (scale)", "Marcher (échelle)"), view -> this.walk());
 		this._background = this.button(setup, tr("Empty shot", "Fond vide"), view -> this.shootEmpty());
 		this._auto = this.button(actions, "", view -> this.toggleAuto());
+		this._auto.setTextColor(Ui.DARK.onAccent);
+		this._auto.setBackgroundTintList(ColorStateList.valueOf(Ui.DARK.accent));
 		this.button(actions, tr("Photo", "Photo"), view -> this.shoot(true));
 		this.button(actions, tr("Save", "Enregistrer"), view -> this.finishCapture());
 		bottom.setOrientation(LinearLayout.VERTICAL);
@@ -138,13 +142,19 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 		return view;
 	}
 
+	// The camera picture is behind: the dark colors of the suite, the tint keeps the press feedback
 	private Button button(LinearLayout row, String text, View.OnClickListener click) {
 		Button button = new Button(this);
+		LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+		int gap = Ui.dp(this, 3);
 
 		button.setText(text);
 		button.setAllCaps(false);
+		button.setTextColor(Ui.DARK.text);
+		button.setBackgroundTintList(ColorStateList.valueOf(Ui.DARK.surface));
 		button.setOnClickListener(click);
-		row.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+		params.setMargins(gap, 0, gap, 0);
+		row.addView(button, params);
 		return button;
 	}
 
@@ -154,7 +164,7 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 
 		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours")
 			: fresh ? tr("ready", "prêt") : tr("paused", "en pause"));
-		this._indicator.setTextColor(this._running ? 0xfff0a742 : Color.WHITE);
+		this._indicator.setTextColor(this._running ? Ui.DARK.warn : Color.WHITE);
 		boolean turntable = this._kind.equals("turntable");
 
 		// Nothing taken yet: what to do first

@@ -1,9 +1,11 @@
 // The walk through a room with ARCore: photos taken by themselves, each with the position of the phone
 package io.github.tsukini22.xmesh;
 
+import io.github.tsukini22.x.shell.Ui;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.ColorStateList;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -140,6 +142,8 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 		root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
 		this._auto = this.button(bottom, "", view -> this.toggle());
+		this._auto.setTextColor(Ui.DARK.onAccent);
+		this._auto.setBackgroundTintList(ColorStateList.valueOf(Ui.DARK.accent));
 		this.button(bottom, tr("Save", "Enregistrer"), view -> this.finishCapture());
 		root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 		return root;
@@ -153,13 +157,19 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 		return view;
 	}
 
+	// The camera picture is behind: the dark colors of the suite, the tint keeps the press feedback
 	private Button button(LinearLayout row, String text, View.OnClickListener click) {
 		Button button = new Button(this);
+		LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+		int gap = Ui.dp(this, 3);
 
 		button.setText(text);
 		button.setAllCaps(false);
+		button.setTextColor(Ui.DARK.text);
+		button.setBackgroundTintList(ColorStateList.valueOf(Ui.DARK.surface));
 		button.setOnClickListener(click);
-		row.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+		params.setMargins(gap, 0, gap, 0);
+		row.addView(button, params);
 		return button;
 	}
 
@@ -170,7 +180,7 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours")
 			: fresh ? tr("ready", "prêt") : tr("paused", "en pause"));
 		if (message.isEmpty() && fresh) message = tr("press Start, then walk slowly", "appuyez sur Démarrer, puis marchez lentement");
-		this._indicator.setTextColor(this._running ? 0xfff0a742 : Color.WHITE);
+		this._indicator.setTextColor(this._running ? Ui.DARK.warn : Color.WHITE);
 
 		String state = this._tracking ? "" : tr("move slowly, looking for landmarks", "bougez lentement, recherche de repères");
 

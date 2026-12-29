@@ -36,8 +36,8 @@ HOST = "10.0.2.2"
 LOCALES = {"en": "en-US", "fr": "fr-FR"}
 NIGHT = {"light": "no", "dark": "yes"}
 TEXTS = {
-    "en": {"new": "New capture", "start": "Start", "pause": "Pause", "photo": "Photo", "save": "Save"},
-    "fr": {"new": "Nouvelle capture", "start": "Démarrer", "pause": "Pause", "photo": "Photo", "save": "Enregistrer"},
+    "en": {"new": "New capture", "start": "Start", "pause": "Pause", "photo": "Photo", "save": "Save", "trust": "Trust"},
+    "fr": {"new": "Nouvelle capture", "start": "Démarrer", "pause": "Pause", "photo": "Photo", "save": "Enregistrer", "trust": "Faire confiance"},
 }
 
 ##### Tools #####
@@ -86,10 +86,12 @@ def views(link: str, folder: Path, theme: str, language: str) -> list[str]:
     adb("shell", "pm", "grant", PACKAGE, "android.permission.CAMERA", check=False)
     adb("shell", "cmd", "locale", "set-app-locales", PACKAGE, "--locales", LOCALES[language])
     adb("shell", "cmd", "uimode", "night", NIGHT[theme])
-    adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
+    # Named: the application has a second icon, the capture
+    adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
     screen(folder, f"{name}-01-connect", 6)
     adb("shell", f"am start -a android.intent.action.VIEW -d '{link}' {PACKAGE}")
-    screen(folder, f"{name}-02-opening", 2)
+    screen(folder, f"{name}-02-trust", 4)
+    press("trust")
     screen(folder, f"{name}-03-page", 10)
     press("new")
     screen(folder, f"{name}-04-capture-ready", 6)

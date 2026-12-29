@@ -1,6 +1,7 @@
 // The directions covered, seen from above: one ring per height of view, the lowest inside
 package io.github.tsukini22.xmesh;
 
+import io.github.tsukini22.x.shell.Ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -8,7 +9,7 @@ import android.graphics.RectF;
 import android.view.View;
 
 final class CoverageView extends View {
-	private static final int SEEN = 0xff3ecf8e; // accent of xsuite, on the camera picture
+	private static final int SEEN = Ui.DARK.accent; // on the camera picture
 	private static final int MISSING = 0x66ffffff;
 
 	private final Paint _paint = new Paint(Paint.ANTI_ALIAS_FLAG);

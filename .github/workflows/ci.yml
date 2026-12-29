@@ -150,7 +150,7 @@ jobs:
     steps:
       - name: Install git, a screen and a browser
         run: |
-          dnf install -y -q git python3 python3-pip xorg-x11-server-Xvfb openbox xterm xdotool ImageMagick chromium \
+          dnf install -y -q git python3 python3-pip libatomic xorg-x11-server-Xvfb openbox xterm xdotool ImageMagick chromium \
             mesa-dri-drivers dejavu-sans-fonts dejavu-sans-mono-fonts google-noto-color-emoji-fonts
           pip install -q playwright
 
