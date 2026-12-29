@@ -109,14 +109,23 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 
 		this._coverage = new CoverageView(this);
 		root.addView(this._coverage, new FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-		((FrameLayout.LayoutParams) this._coverage.getLayoutParams()).bottomMargin = size / 2;
+		// Above the two rows of buttons
+		((FrameLayout.LayoutParams) this._coverage.getLayoutParams()).bottomMargin =
+			(int) (120 * this.getResources().getDisplayMetrics().density);
 
-		this._mode = this.button(bottom, "", view -> this.nextMode());
-		this._walk = this.button(bottom, "ARCore", view -> this.walk());
-		this._background = this.button(bottom, tr("Empty shot", "Fond vide"), view -> this.shootEmpty());
-		this._auto = this.button(bottom, "", view -> this.toggleAuto());
-		this.button(bottom, tr("Photo", "Photo"), view -> this.shoot(true));
-		this.button(bottom, tr("Save", "Enregistrer"), view -> this.finishCapture());
+		// Two rows, so that no name is cut on a narrow phone: what is set up, then what is done
+		LinearLayout setup = new LinearLayout(this);
+		LinearLayout actions = new LinearLayout(this);
+
+		this._mode = this.button(setup, "", view -> this.nextMode());
+		this._walk = this.button(setup, tr("Walk (scale)", "Marcher (échelle)"), view -> this.walk());
+		this._background = this.button(setup, tr("Empty shot", "Fond vide"), view -> this.shootEmpty());
+		this._auto = this.button(actions, "", view -> this.toggleAuto());
+		this.button(actions, tr("Photo", "Photo"), view -> this.shoot(true));
+		this.button(actions, tr("Save", "Enregistrer"), view -> this.finishCapture());
+		bottom.setOrientation(LinearLayout.VERTICAL);
+		bottom.addView(setup, new LinearLayout.LayoutParams(-1, -2));
+		bottom.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 		root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 		return root;
 	}
@@ -141,9 +150,17 @@ public final class CaptureActivity extends Activity implements Camera.Listener, 
 
 	// What is happening, always visible: the capture is never silent
 	private void status(String message) {
-		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours") : tr("paused", "en pause"));
+		boolean fresh = this._session.count() == 0 && !this._running;
+
+		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours")
+			: fresh ? tr("ready", "prêt") : tr("paused", "en pause"));
 		this._indicator.setTextColor(this._running ? 0xfff0a742 : Color.WHITE);
 		boolean turntable = this._kind.equals("turntable");
+
+		// Nothing taken yet: what to do first
+		if (message.isEmpty() && fresh && !turntable)
+			message = this._kind.equals("place") ? tr("press Start, then move around the room", "appuyez sur Démarrer, puis parcourez la pièce")
+				: tr("press Start, then turn around the object", "appuyez sur Démarrer, puis tournez autour de l'objet");
 
 		// The directions covered mean nothing when the phone does not move
 		this._status.setText(this._session.count() + " " + tr("photos", "photos")

@@ -165,7 +165,11 @@ public final class PlaceActivity extends Activity implements GLSurfaceView.Rende
 
 	// What is happening, always visible: the capture is never silent
 	private void status(String message) {
-		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours") : tr("paused", "en pause"));
+		boolean fresh = this._capture.count() == 0 && !this._running;
+
+		this._indicator.setText(this._running ? "● " + tr("capturing", "capture en cours")
+			: fresh ? tr("ready", "prêt") : tr("paused", "en pause"));
+		if (message.isEmpty() && fresh) message = tr("press Start, then walk slowly", "appuyez sur Démarrer, puis marchez lentement");
 		this._indicator.setTextColor(this._running ? 0xfff0a742 : Color.WHITE);
 
 		String state = this._tracking ? "" : tr("move slowly, looking for landmarks", "bougez lentement, recherche de repères");
