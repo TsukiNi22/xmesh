@@ -57,7 +57,8 @@ using Watch = std::function<void(const x::app::Value& job)>; // its JSON, on eac
 
 /*
  * Blocking calls on one connection. The certificate of a node is pinned at the first pairing (knownHosts),
- * another one is refused. Every call throws SocketInit (connection) or InvalidArgument (refused by the node)
+ * another one is refused. Every call throws SocketInit (connection) or InvalidArgument (refused by the node).
+ * After the first connection, a lost one is made again by submit, follow and download, which go on where they were
 */
 class Client {
     private:
@@ -68,8 +69,16 @@ class Client {
         std::string _name; // of this device, shown on the node
         std::string _host; // name of the node
         std::function<void(void)> _waiting; // the node asks its user
+        std::function<void(const std::chrono::seconds)> _lost; // another attempt comes after this delay
+        std::optional<xmesh::compute::Target> _target; // of connect()
+        std::chrono::steady_clock::time_point _moved; // when the work last went forward
 
         // ---------- Pre-Function -------- //
+        void open_(void); // a new connection to _target
+        void close_(void);
+        // Runs `step` until it passes, connecting again after a growing delay when the connection is lost. Given up
+        // when the work did not go forward (_moved) for `patience`, or returns without it when stopped
+        void retry_(const std::function<void(void)>& step, const std::chrono::seconds patience, const std::stop_token& stop = {});
         void send_(const x::app::Value& message);
         // The next message of this type, job updates skipped. Throws: error from the node, closed, timeout
         _nodiscard x::app::Value expect_(std::string_view type, const std::chrono::seconds timeout = std::chrono::seconds(60));
@@ -77,7 +86,7 @@ class Client {
     public:
         // ---------- Pre-Function -------- //
         void connect(const xmesh::compute::Target& target);
-        // Uploaded then queued, the node removes it when the connection is lost. Returns the job id
+        // Uploaded then queued, an upload cut goes on at its offset. Returns the job id
         _nodiscard std::string submit(const std::filesystem::path& archive, const xmesh::compute::Transfer& progress = {});
         // Waits for the end of the job and returns it, or its last state when stopped
         _nodiscard x::app::Value follow(const std::string& id, const xmesh::compute::Watch& watch = {}, const std::stop_token& stop = {});
@@ -89,7 +98,8 @@ class Client {
 
         // ------------ Function ---------- //
         /* setter */
-        inline void setWaiting(std::function<void(void)> waiting) {this->_waiting = std::move(waiting);}; // called while a yes is waited for
+        inline void setWaiting(std::function<void(void)> waiting)                 {this->_waiting = std::move(waiting);}; // called while a yes is waited for
+        inline void setLost(std::function<void(const std::chrono::seconds)> lost) {this->_lost = std::move(lost);}; // called before another attempt
         /* getter */
         _nodiscard inline const std::string& host(void) const {return this->_host;};
 

@@ -73,6 +73,12 @@ static void print_transfer(const char* what, const std::uint64_t done, const std
     if (done >= total) std::cout << std::endl;
 }
 
+// The line of a transfer under way is left as it is, the next one says where it goes on
+static void say_lost(const std::chrono::seconds delay)
+{
+    std::cerr << "\nconnection lost, trying again in " << delay.count() << " s" << std::endl;
+}
+
 static void print_job(const x::app::Value& job)
 {
     const std::uint64_t total = job.value("total", std::uint64_t{0});
@@ -142,6 +148,7 @@ int xmesh::app::command_send(const xmesh::app::Options& options, const xmesh::pr
     xmesh::compute::Client client(known_nodes(context), x::app::host_name());
 
     client.setWaiting(say_waiting);
+    client.setLost(say_lost);
     client.connect(node);
 
     const std::string id = client.submit(archive,
@@ -177,6 +184,7 @@ int xmesh::app::command_jobs(const xmesh::app::Options& options, const xmesh::pr
     xmesh::compute::Client client(known_nodes(context), x::app::host_name());
 
     client.setWaiting(say_waiting);
+    client.setLost(say_lost);
     client.connect(node);
     if (action == "get") {
         const std::filesystem::path model = options.targets.size() > 3 ? std::filesystem::path(options.targets[3])

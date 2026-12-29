@@ -25,6 +25,7 @@ File Description:
 #include "xmesh/core/compute/Client.hpp"
 #include "xmesh/core/compute/Node.hpp"
 #include "x/security/crypto/bytes.hpp"
+#include "x/security/crypto/hash.hpp"
 #include "x/security/tls/Context.hpp"
 #include "x/net/http/WebSocket.hpp"
 #include "tools/TempDir.hpp"
@@ -276,4 +277,71 @@ TEST(Node, LinkFollowsTheDeviceList) {
     ASSERT_TRUE(error);
     EXPECT_EQ(error->value("message", ""), "this device was revoked");
     EXPECT_TRUE(links.closedAtLeast(1, 10s));
+}
+
+/* ------------------------------ Client ------------------------------ */
+// The node goes away in the middle of an upload: the client connects again and every byte arrives
+TEST(Client, UploadCutInTheMiddleArrivesWhole) {
+    tests::tools::TempDir folder;
+    xmesh::compute::NodeOptions options = local_options(folder / "node");
+    std::unique_ptr<xmesh::compute::Node> node = std::make_unique<xmesh::compute::Node>(options, no_build);
+
+    node->start(no_page);
+    options.port = node->port();
+
+    const std::optional<xmesh::compute::Target> target = xmesh::compute::parse_target(node->link("127.0.0.1"));
+    const std::filesystem::path capture = folder / "capture.xcap";
+    std::string content(3 * xmesh::compute::CHUNK + 5, '\0');
+
+    ASSERT_TRUE(target);
+    for (std::size_t i = 0; i < content.size(); ++i) content[i] = static_cast<char>(i * 31 + i / 251);
+    tests::tools::put(capture, content);
+
+    xmesh::compute::Client client(folder / "known.json", "test");
+    std::size_t lost = 0;
+    bool cut = false;
+
+    client.setLost([&lost](const std::chrono::seconds) {++lost;});
+    client.connect(*target);
+
+    const std::string id = client.submit(capture, [&](const std::uint64_t, const std::uint64_t) {
+        if (cut) return;
+        cut = true;
+        node.reset();
+        node = std::make_unique<xmesh::compute::Node>(options, no_build);
+        node->start(no_page);
+    });
+
+    EXPECT_TRUE(cut);
+    EXPECT_GE(lost, 1u);
+    EXPECT_EQ(x::security::to_hex(x::security::sha256_file(node->queue().captureFile(id))),
+        x::security::to_hex(x::security::sha256_file(capture)));
+    EXPECT_EQ(client.jobs().size(), 1u);
+}
+
+TEST(Client, ConnectsAgainForTheNextCall) {
+    tests::tools::TempDir folder;
+    xmesh::compute::NodeOptions options = local_options(folder / "node");
+    std::unique_ptr<xmesh::compute::Node> node = std::make_unique<xmesh::compute::Node>(options, no_build);
+
+    node->start(no_page);
+    options.port = node->port();
+
+    const std::optional<xmesh::compute::Target> target = xmesh::compute::parse_target(node->link("127.0.0.1"));
+    const std::filesystem::path capture = folder / "capture.xcap";
+
+    ASSERT_TRUE(target);
+    tests::tools::put(capture, "\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80");
+
+    xmesh::compute::Client client(folder / "known.json", "test");
+
+    client.connect(*target);
+    node.reset();
+    node = std::make_unique<xmesh::compute::Node>(options, no_build);
+    node->start(no_page);
+
+    const std::string id = client.submit(capture);
+
+    EXPECT_EQ(x::security::to_hex(x::security::sha256_file(node->queue().captureFile(id))),
+        x::security::to_hex(x::security::sha256_file(capture)));
 }

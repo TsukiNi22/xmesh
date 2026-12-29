@@ -34,6 +34,7 @@ File Description:
 #include <fstream>
 #include <utility>
 #include <future>
+#include <thread>
 #include <chrono>
 #include <cctype>
 #include <deque>
@@ -42,6 +43,9 @@ File Description:
 using namespace std::chrono_literals;
 
 static constexpr std::string_view SCHEME = "xmesh://";
+static constexpr std::chrono::seconds PATIENCE = 600s; // without going forward, for an upload or a download
+static constexpr std::chrono::seconds LONGEST = 30s; // between two attempts
+static constexpr std::chrono::seconds SILENCE = 45s; // of a node asked every 15 s: the connection is dead
 
 struct Message {
     bool binary = false;
@@ -154,13 +158,58 @@ xmesh::compute::Client::Client(std::filesystem::path knownHosts, std::string nam
 
 xmesh::compute::Client::~Client()
 {
+    this->close_();
+}
+
+void xmesh::compute::Client::close_(void)
+{
     if (!this->_wire) return;
     if (this->_wire->socket) this->_wire->socket->close();
     this->_wire->loop.stop();
+    this->_wire.reset();
 }
 
 void xmesh::compute::Client::connect(const xmesh::compute::Target& target)
 {
+    this->_target = target;
+    this->open_();
+}
+
+void xmesh::compute::Client::retry_(const std::function<void(void)>& step, const std::chrono::seconds patience,
+    const std::stop_token& stop)
+{
+    std::chrono::seconds delay = 0s;
+    std::chrono::steady_clock::time_point failed{};
+    bool broken = false;
+
+    this->_moved = std::chrono::steady_clock::now();
+    while (!stop.stop_requested()) {
+        try {
+            if (broken) this->open_();
+            broken = false;
+            step();
+            return;
+        } catch (const utils::exception::IException& e) {
+            if (e.getCode() != utils::exception::InternalCode::SocketInit) throw;
+            if (std::chrono::steady_clock::now() - this->_moved > patience) throw;
+        }
+        broken = true;
+
+        // It went forward since the last failure: the delay starts again
+        delay = delay == 0s || this->_moved > failed ? 1s : std::min(delay * 2, LONGEST);
+        failed = std::chrono::steady_clock::now();
+        if (this->_lost) this->_lost(delay);
+
+        const std::chrono::steady_clock::time_point again = failed + delay;
+
+        while (!stop.stop_requested() && std::chrono::steady_clock::now() < again)
+            std::this_thread::sleep_for(100ms);
+    }
+}
+
+void xmesh::compute::Client::open_(void)
+{
+    const xmesh::compute::Target& target = *this->_target;
     x::security::KnownHosts hosts(this->_knownHosts);
     const std::string key = x::security::KnownHosts::key(target.host, target.port);
     const std::optional<x::security::KnownHost> known = hosts.find(key);
@@ -181,6 +230,7 @@ void xmesh::compute::Client::connect(const xmesh::compute::Target& target)
     options.limits.message = xmesh::compute::MAX_BODY;
     if (!expected.empty()) options.pin = x::security::from_hex(expected).value_or(x::security::Bytes{});
 
+    this->close_();
     this->_wire = std::make_unique<Wire>();
     this->_wire->loop.start();
 
@@ -284,34 +334,52 @@ _nodiscard std::string xmesh::compute::Client::submit(const std::filesystem::pat
     std::ifstream file(archive, std::ios::binary);
 
     if (!file) refuse(utils::exception::InternalCode::Read, "cannot read " + archive.string());
-    this->send_({
-        {"t", "upload"},
-        {"name", archive.filename().string()},
-        {"size", size},
-        {"sha256", x::security::to_hex(x::security::sha256_file(archive))},
-    });
 
-    const x::app::Value upload = this->expect_("upload");
-    const std::string id = upload.value("id", "");
-    std::uint64_t offset = upload.value("offset", std::uint64_t{0});
+    const std::string digest = x::security::to_hex(x::security::sha256_file(archive));
+    std::string id;
+    std::string job;
     std::string chunk;
+    bool restarted = false;
 
-    // One piece in flight: the node writes it before the next one
-    while (offset < size) {
-        chunk.resize(static_cast<std::size_t>(std::min<std::uint64_t>(size - offset, xmesh::compute::CHUNK)));
-        file.seekg(static_cast<std::streamoff>(offset));
-        file.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-        if (!file) refuse(utils::exception::InternalCode::Read, "cannot read " + archive.string());
-        this->_wire->socket->sendBinary(chunk);
+    // The node knows the upload by its digest and says where it is: after a cut it goes on from there
+    const std::function<void(void)> upload = [this, &archive, &progress, &file, &digest, &id, &chunk, size]() {
+        this->send_({{"t", "upload"}, {"name", archive.filename().string()}, {"size", size}, {"sha256", digest}});
 
-        const std::uint64_t received = this->expect_("received").value("offset", std::uint64_t{0});
+        const x::app::Value started = this->expect_("upload");
+        std::uint64_t offset = started.value("offset", std::uint64_t{0});
 
-        if (received <= offset) refuse(utils::exception::InternalCode::SocketInit, "the node does not take the capture");
-        offset = received;
-        if (progress) progress(offset, size);
+        id = started.value("id", "");
+        // One piece in flight: the node writes it before the next one
+        while (offset < size) {
+            chunk.resize(static_cast<std::size_t>(std::min<std::uint64_t>(size - offset, xmesh::compute::CHUNK)));
+            file.seekg(static_cast<std::streamoff>(offset));
+            file.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+            if (!file) refuse(utils::exception::InternalCode::Read, "cannot read " + archive.string());
+            this->_wire->socket->sendBinary(chunk);
+
+            const std::uint64_t received = this->expect_("received", 120s).value("offset", std::uint64_t{0});
+
+            if (received <= offset) refuse(utils::exception::InternalCode::SocketInit, "the node does not take the capture");
+            offset = received;
+            this->_moved = std::chrono::steady_clock::now();
+            if (progress) progress(offset, size);
+        }
+    };
+
+    while (true) {
+        this->retry_(upload, PATIENCE);
+        try {
+            // Asked again for the same upload when the answer is lost: the node makes one job
+            this->retry_([this, &id, &job]() {
+                this->send_({{"t", "submit"}, {"id", id}});
+                job = this->expect_("submitted").at("job").value("id", "");
+            }, PATIENCE);
+            return job;
+        } catch (const utils::exception::IException& e) {
+            if (restarted || e.info() != "unknown upload") throw; // the node was restarted: sent once more
+            restarted = true;
+        }
     }
-    this->send_({{"t", "submit"}, {"id", id}});
-    return this->expect_("submitted").at("job").value("id", "");
 }
 
 _nodiscard x::app::Value xmesh::compute::Client::jobs(void)
@@ -324,40 +392,50 @@ _nodiscard x::app::Value xmesh::compute::Client::follow(const std::string& id, c
     const std::stop_token& stop)
 {
     x::app::Value job;
-    std::chrono::steady_clock::time_point asked{};
 
-    while (!stop.stop_requested()) {
-        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    // Followed until it ends or the user leaves, however long the computer stays away
+    this->retry_([this, &id, &watch, &stop, &job]() {
+        std::chrono::steady_clock::time_point asked{};
+        std::chrono::steady_clock::time_point heard = std::chrono::steady_clock::now();
 
-        // Updates are pushed: asked again only for one missed, and to see a dead connection
-        if (now - asked >= 15s) {
-            this->send_({{"t", "jobs"}});
-            asked = now;
+        while (!stop.stop_requested()) {
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
+            // Updates are pushed: asked again only for one missed, and to see a dead connection
+            if (now - asked >= 15s) {
+                this->send_({{"t", "jobs"}});
+                asked = now;
+            }
+
+            const std::optional<Message> message = this->_wire->mailbox->take(200ms);
+
+            if (!message || message->binary) {
+                if (now - heard > SILENCE) refuse(utils::exception::InternalCode::SocketInit, "no answer from the node");
+                continue;
+            }
+            heard = now;
+            this->_moved = now;
+
+            const x::app::Value value = x::app::Value::parse(message->data, nullptr, false);
+            const std::string type = value.is_object() ? value.value("t", "") : "";
+            x::app::Value found;
+
+            if (type == "error") refuse(utils::exception::InternalCode::InvalidArgument, value.value("message", "refused by the node"));
+            if (type == "job") found = value.value("job", x::app::Value::object());
+            if (type == "jobs") {
+                for (const x::app::Value& listed: value.value("jobs", x::app::Value::array()))
+                    if (listed.value("id", "") == id) found = listed;
+                if (found.is_null()) refuse(utils::exception::InternalCode::InvalidArgument, "unknown job");
+            }
+            if (!found.is_object() || found.value("id", "") != id || found == job) continue;
+            job = found;
+            if (watch) watch(job);
+
+            const std::string state = job.value("state", "");
+
+            if (state == "done" || state == "failed" || state == "cancelled") break;
         }
-
-        const std::optional<Message> message = this->_wire->mailbox->take(200ms);
-
-        if (!message || message->binary) continue;
-
-        const x::app::Value value = x::app::Value::parse(message->data, nullptr, false);
-        const std::string type = value.is_object() ? value.value("t", "") : "";
-        x::app::Value found;
-
-        if (type == "error") refuse(utils::exception::InternalCode::InvalidArgument, value.value("message", "refused by the node"));
-        if (type == "job") found = value.value("job", x::app::Value::object());
-        if (type == "jobs") {
-            for (const x::app::Value& listed: value.value("jobs", x::app::Value::array()))
-                if (listed.value("id", "") == id) found = listed;
-            if (found.is_null()) refuse(utils::exception::InternalCode::InvalidArgument, "unknown job");
-        }
-        if (!found.is_object() || found.value("id", "") != id || found == job) continue;
-        job = found;
-        if (watch) watch(job);
-
-        const std::string state = job.value("state", "");
-
-        if (state == "done" || state == "failed" || state == "cancelled") break;
-    }
+    }, std::chrono::hours(24 * 365), stop);
     return job;
 }
 
@@ -370,23 +448,35 @@ void xmesh::compute::Client::download(const std::string& id, const std::filesyst
     std::uint64_t size = 1;
 
     if (!file) refuse(utils::exception::InternalCode::Write, "cannot write " + partial.string());
-    while (offset < size) {
-        this->send_({{"t", "download"}, {"id", id}, {"offset", offset}, {"log", log}});
-        size = this->expect_("chunk").value("size", std::uint64_t{0});
+    try {
+        while (offset < size) {
+            std::optional<Message> data;
 
-        std::optional<Message> data;
+            // A piece is written once it is whole: a cut one is asked again
+            this->retry_([this, &id, &offset, &size, &data, log]() {
+                this->send_({{"t", "download"}, {"id", id}, {"offset", offset}, {"log", log}});
+                size = this->expect_("chunk").value("size", std::uint64_t{0});
+                data.reset();
+                for (int i = 0; i < 300 && (!data || !data->binary); ++i)
+                    data = this->_wire->mailbox->take(200ms);
+                if (!data || !data->binary || (data->data.empty() && offset < size))
+                    refuse(utils::exception::InternalCode::SocketInit, "the node stopped sending the file");
+            }, PATIENCE);
+            file.write(data->data.data(), static_cast<std::streamsize>(data->data.size()));
+            if (!file) refuse(utils::exception::InternalCode::Write, "cannot write " + partial.string());
+            offset += data->data.size();
+            if (progress) progress(offset, size);
+        }
+        file.close();
+        if (!file) refuse(utils::exception::InternalCode::Write, "cannot write " + partial.string());
+        std::filesystem::rename(partial, target);
+    } catch (...) {
+        std::error_code ignored;
 
-        for (int i = 0; i < 300 && (!data || !data->binary); ++i)
-            data = this->_wire->mailbox->take(200ms);
-        if (!data || !data->binary || (data->data.empty() && offset < size))
-            refuse(utils::exception::InternalCode::SocketInit, "the node stopped sending the file");
-        file.write(data->data.data(), static_cast<std::streamsize>(data->data.size()));
-        offset += data->data.size();
-        if (progress) progress(offset, size);
+        file.close();
+        std::filesystem::remove(partial, ignored); // never a half written model left
+        throw;
     }
-    file.close();
-    if (!file) refuse(utils::exception::InternalCode::Write, "cannot write " + partial.string());
-    std::filesystem::rename(partial, target);
 }
 
 void xmesh::compute::Client::cancel(const std::string& id)
