@@ -35,8 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comparison of two scaled scans: tells their size difference, neither is resized
 - Compute link: a new device needs a yes on the terminal of `serve` by default; refused after 60 s, without a terminal or while another one waits; an accepted device opens with its secret without a question, a typed code is asked again
 - Compute link: tighter limits until a link is paired; open links and waiting jobs follow the changes of `xmesh devices`
-- Compute link: a cut WebSocket upload (CLI, web) is removed and starts over
-- Compute link: the phone resumes a cut upload for 1 hour
+- Compute link: a cut upload, download or connection is retried by itself (phone, web, command line) and goes on at its offset for 1 hour; sending twice makes one job
 - Compute link: models and logs are fetched by pieces of 1 MiB (`?offset=`, `X-File-Size`)
 - Requires libx 0.8: its worker thread, SHA-256, async routes and pinned connection
 - Printed markers: read by a task with progress and cancel (window, web, terminal); reading the photos takes longer

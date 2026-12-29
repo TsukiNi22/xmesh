@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/Session.hpp"
 #include "x/security/crypto/bytes.hpp"
+#include "x/security/crypto/hash.hpp"
 #include "tools/TempDir.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>
@@ -306,6 +307,54 @@ TEST_F(SessionTest, UploadRemovedWhenTheConnectionIsGone) {
     this->_session.closed();
     EXPECT_EQ(this->_uploads.find(upload, device), std::nullopt);
     EXPECT_FALSE(this->_session.ready());
+}
+
+TEST_F(SessionTest, UploadWithADigestGoesOnAfterACut) {
+    const std::string digest = x::security::to_hex(x::security::sha256("abcdef"));
+
+    this->pair_();
+
+    const std::string token = this->token_();
+    const std::string device = this->_tokens.device(token).value_or("");
+
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 6}, {"sha256", digest}});
+
+    const std::string upload = this->last_().value("id", "");
+
+    this->_session.onBinary("abc");
+    this->_session.closed();
+
+    const std::optional<xmesh::compute::Upload> kept = this->_uploads.find(upload, device);
+
+    ASSERT_TRUE(kept);
+    EXPECT_EQ(kept->received, 3U);
+}
+
+TEST_F(SessionTest, SubmittedTwiceGivesOneJob) {
+    this->pair_();
+    this->say_({{"t", "upload"}, {"name", "cup"}, {"size", 3}});
+
+    const std::string upload = this->last_().value("id", "");
+
+    this->_session.onBinary("abc");
+    this->say_({{"t", "submit"}, {"id", upload}});
+
+    const std::string job = this->last_()["job"].value("id", "");
+
+    this->say_({{"t", "submit"}, {"id", upload}});
+    EXPECT_EQ(this->last_().value("t", ""), "submitted");
+    EXPECT_EQ(this->last_()["job"].value("id", ""), job);
+    EXPECT_EQ(this->_queue.jobs().size(), 1U);
+}
+
+TEST_F(SessionTest, ALongNameIsCutBetweenTwoCharacters) {
+    const std::string start(63, 'a');
+
+    this->_auth.configure({});
+    this->say_({{"t", "hello"}, {"device", ""}, {"name", start + "\xc3\xa9 and more"}, {"kind", "apk"}, {"os", "Android"},
+        {"nonce", x::security::to_hex(x::security::HostAuth::nonce())}});
+    this->auth_(this->_code.display());
+    EXPECT_EQ(this->_askedName, start);
 }
 
 TEST_F(SessionTest, AnotherUploadRemovesThePrevious) {

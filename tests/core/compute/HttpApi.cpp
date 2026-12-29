@@ -157,6 +157,40 @@ TEST_F(HttpApiTest, ModelSentByPieces) {
     EXPECT_EQ(sent(api.handle(request)), "mmm");
 }
 
+// The answer of a piece was lost: the client learns where to go on, and nothing is written twice
+TEST_F(HttpApiTest, PieceSentTwice) {
+    const x::net::Response begun = this->call_("POST", "/api/upload", R"({"name":"cup","size":6})");
+    const std::string id = x::app::Value::parse(begun.body).value("id", "");
+
+    EXPECT_EQ(this->call_("POST", "/api/upload/" + id, "abc", "offset=0").status, 200);
+
+    const x::net::Response again = this->call_("POST", "/api/upload/" + id, "abc", "offset=0");
+
+    EXPECT_EQ(again.status, 409);
+    EXPECT_EQ(x::app::Value::parse(again.body).value("offset", 0), 3);
+    EXPECT_EQ(this->call_("POST", "/api/upload/" + id, "def", "offset=3").status, 200);
+    EXPECT_EQ(this->call_("POST", "/api/finish/" + id).status, 200);
+}
+
+// The answer of the finish was lost: asked again, the same job and no second one
+TEST_F(HttpApiTest, FinishedTwiceGivesOneJob) {
+    const std::string upload = this->upload_("abcdef");
+    const x::net::Response first = this->call_("POST", "/api/finish/" + upload);
+    const x::net::Response second = this->call_("POST", "/api/finish/" + upload);
+
+    ASSERT_EQ(first.status, 200);
+    ASSERT_EQ(second.status, 200);
+    EXPECT_EQ(x::app::Value::parse(second.body)["job"].value("id", ""), x::app::Value::parse(first.body)["job"].value("id", ""));
+    EXPECT_EQ(this->_queue.jobs().size(), 1U);
+
+    // Also after a restart of the node
+    xmesh::compute::JobQueue again{this->_folder / "queue", [](xmesh::compute::QueuedJob&, const std::filesystem::path&,
+        const xmesh::compute::Progress&, const std::stop_token&) {return std::filesystem::path{};}};
+
+    ASSERT_EQ(again.jobs().size(), 1U);
+    EXPECT_EQ(again.jobs()[0].upload, upload);
+}
+
 TEST_F(HttpApiTest, Refusals) {
     EXPECT_EQ(this->call_("GET", "/api/none").status, 404);
     EXPECT_EQ(this->call_("POST", "/api/jobs").status, 404);

@@ -163,6 +163,36 @@ TEST_F(UploadStoreTest, ClearRemovesEveryPart) {
     EXPECT_FALSE(std::filesystem::exists(this->part_("0123")));
 }
 
+// Accents, euro sign, emoji of 4 and 8 bytes, a combining accent: the piece may end anywhere
+TEST_F(UploadStoreTest, ACharacterCutBetweenTwoPiecesArrivesWhole) {
+    const std::string data = "caf\xc3\xa9 \xe2\x82\xac \xf0\x9f\x8d\x8e \xf0\x9f\x91\x8d\xf0\x9f\x8f\xbd e\xcc\x81";
+
+    for (std::size_t cut = 1; cut < data.size(); ++cut) {
+        const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", data.size(), digest_(data));
+
+        (void)this->_store.write(upload.id, "phone", 0, data.substr(0, cut));
+        (void)this->_store.write(upload.id, "phone", cut, data.substr(cut));
+        (void)this->_store.finish(upload.id, "phone", this->_folder / "cup.xcap");
+        ASSERT_EQ(tests::tools::content(this->_folder / "cup.xcap"), data) << "cut at " << cut;
+    }
+}
+
+TEST_F(UploadStoreTest, FromOneByteToOneMebibyte) {
+    for (const std::size_t size: {std::size_t{1}, std::size_t{4096}, std::size_t{4097}, std::size_t{xmesh::compute::CHUNK} + 1}) {
+        std::string data(size, '\0');
+
+        for (std::size_t i = 0; i < size; ++i)
+            data[i] = static_cast<char>(i * 31 + i / 251);
+
+        const xmesh::compute::Upload upload = this->_store.begin("phone", "cup", size, digest_(data));
+
+        for (std::size_t offset = 0; offset < size; offset += xmesh::compute::CHUNK)
+            (void)this->_store.write(upload.id, "phone", offset, data.substr(offset, xmesh::compute::CHUNK));
+        (void)this->_store.finish(upload.id, "phone", this->_folder / "cup.xcap");
+        ASSERT_EQ(digest_(tests::tools::content(this->_folder / "cup.xcap")), digest_(data)) << size << " bytes";
+    }
+}
+
 /* ---------------------------- safe_label ---------------------------- */
 TEST(SafeLabel, KeepsNoPath) {
     EXPECT_EQ(xmesh::compute::safe_label("cup_2.v1"), "cup_2.v1");
@@ -171,4 +201,8 @@ TEST(SafeLabel, KeepsNoPath) {
     EXPECT_EQ(xmesh::compute::safe_label("..."), "scan");
     EXPECT_EQ(xmesh::compute::safe_label(""), "scan");
     EXPECT_EQ(xmesh::compute::safe_label(std::string(200, 'a')).size(), 48U);
+}
+
+TEST(SafeLabel, OneDashForOneCharacter) {
+    EXPECT_EQ(xmesh::compute::safe_label("caf\xc3\xa9 \xe2\x82\xac\xf0\x9f\x8d\x8e"), "caf----");
 }

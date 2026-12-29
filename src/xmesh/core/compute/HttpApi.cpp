@@ -106,6 +106,12 @@ _nodiscard x::net::Response xmesh::compute::HttpApi::route_(const x::net::Reques
         const std::optional<std::uint64_t> offset = number(request.parameter("offset").value_or(""));
 
         if (!offset) return failure("offset expected", 400);
+
+        const std::optional<xmesh::compute::Upload> upload = this->_services.uploads.find(id, device);
+
+        // A piece whose answer was lost: the client goes on from the offset given
+        if (upload && *offset != upload->received)
+            return x::net::Response::json({{"error", "expected offset " + std::to_string(upload->received)}, {"offset", upload->received}}, 409);
         return x::net::Response::json({{"offset", this->_services.uploads.write(id, device, *offset, request.body)}});
     }
     if (const std::string id = tail(request.path, "/api/finish/"); post && !id.empty()) {

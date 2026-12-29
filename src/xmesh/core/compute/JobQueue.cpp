@@ -41,6 +41,7 @@ static xmesh::compute::QueuedJob job_of(const x::app::Value& value)
 
     job.id = value.value("id", "");
     job.owner = value.value("owner", "");
+    job.upload = value.value("upload", "");
     job.name = value.value("name", "");
     if (state != xmesh::compute::STATE_NAMES.end()) job.state = static_cast<xmesh::compute::QueueState>(state - xmesh::compute::STATE_NAMES.begin());
     job.project = value.value("project", "");
@@ -115,6 +116,7 @@ void xmesh::compute::JobQueue::save_(void) const
         x::app::Value value = xmesh::compute::job_json(job);
 
         value["owner"] = job.owner;
+        value["upload"] = job.upload;
         jobs.push_back(std::move(value));
     }
     x::app::write_file(this->_folder / "queue.json", x::app::Value{{"jobs", jobs}}.dump(1));
@@ -238,13 +240,14 @@ bool xmesh::compute::JobQueue::step(const std::stop_token& stop)
 }
 
 _nodiscard xmesh::compute::QueuedJob xmesh::compute::JobQueue::submit(std::string_view owner, std::string_view name,
-    const std::filesystem::path& capture)
+    const std::filesystem::path& capture, std::string_view upload)
 {
     xmesh::compute::QueuedJob job;
 
     job.id = x::security::random_id();
     job.owner = owner;
     job.name = name;
+    job.upload = upload;
     job.created = xmesh::project::timestamp();
     std::filesystem::rename(capture, this->captureFile(job.id));
     {
@@ -261,11 +264,15 @@ _nodiscard xmesh::compute::QueuedJob xmesh::compute::JobQueue::submit(std::strin
 _nodiscard xmesh::compute::QueuedJob xmesh::compute::submit_upload(xmesh::compute::UploadStore& uploads,
     xmesh::compute::JobQueue& queue, std::string_view id, std::string_view owner)
 {
+    // The answer of a first call may have been lost: the client asks again
+    for (const xmesh::compute::QueuedJob& job: queue.jobs(owner))
+        if (!id.empty() && job.upload == id) return job;
+
     // `id` is checked by finish() before anything is written there. One name per upload: two may finish at once
     const std::filesystem::path staged = queue.captureFile("staged-" + std::string(id));
     const xmesh::compute::Upload upload = uploads.finish(id, owner, staged);
 
-    return queue.submit(owner, upload.name, staged);
+    return queue.submit(owner, upload.name, staged, upload.id);
 }
 
 _nodiscard std::vector<xmesh::compute::QueuedJob> xmesh::compute::JobQueue::jobs(std::string_view owner) const

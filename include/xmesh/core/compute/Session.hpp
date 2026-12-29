@@ -62,7 +62,7 @@ struct Channel {
 
 /*
  * Client messages: hello, auth, then upload, submit, jobs, cancel, remove, download. A binary message
- * is the next piece of the upload. An upload not submitted is removed when the session ends or fails.
+ * is the next piece of the upload. An upload not submitted is removed when the session ends or fails, unless it has a sha256: it then goes on.
  * Without transport, not thread safe: one thread calls it, the calls may read and write files
 */
 class Session {

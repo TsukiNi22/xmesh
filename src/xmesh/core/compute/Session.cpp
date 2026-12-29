@@ -24,6 +24,7 @@ File Description:
 #include "xmesh/core/compute/protocol.hpp"
 #include "xmesh/core/compute/Session.hpp"
 #include "x/security/crypto/bytes.hpp"
+#include "x/app/text.hpp"
 #include <algorithm>
 #include <utility>
 
@@ -35,7 +36,13 @@ File Description:
 // A word of the client, shown on the terminal of this computer: no control character, C1 ones included (C2 80..9F)
 _nodiscard static std::string label(const x::app::Value& message, const char* key, const std::size_t limit)
 {
-    std::string text = message.value(key, "").substr(0, limit);
+    std::string text = message.value(key, "");
+    std::size_t end = 0;
+
+    // Cut between two characters, never inside one
+    while (end < text.size() && end + x::app::utf8_length(text[end]) <= limit)
+        end += x::app::utf8_length(text[end]);
+    text.resize(std::min(end, text.size()));
 
     std::erase_if(text, [](const char c) {return static_cast<unsigned char>(c) < 0x20 || c == 0x7F;});
     for (std::size_t i = 0; i + 1 < text.size();) {
@@ -74,7 +81,11 @@ void xmesh::compute::Session::abandon_(void)
 
 void xmesh::compute::Session::closed(void)
 {
-    this->abandon_();
+    // A connection cut: an upload with a digest is kept (until pruned) and goes on with the next one
+    const std::optional<xmesh::compute::Upload> upload = this->_services.uploads.find(this->_upload, this->_device.id);
+
+    if (!upload || upload->sha256.empty()) this->abandon_();
+    this->_upload.clear();
     this->_attempt.reset();
     this->_pending.reset();
     this->_ready = false;
@@ -85,6 +96,7 @@ _nodiscard bool xmesh::compute::Session::revoked_(void)
 {
     if (xmesh::compute::still_admitted(this->_services.registry.find(this->_device.id), this->_device.trusted)) return false;
     this->_services.tokens.revoke(this->_device.id);
+    this->abandon_();
     this->fail_("this device was revoked");
     return true;
 }

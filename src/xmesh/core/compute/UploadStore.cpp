@@ -47,7 +47,11 @@ _nodiscard std::string xmesh::compute::safe_label(std::string_view name)
 {
     std::string label;
 
-    for (const char c: name.substr(0, LABEL)) {
+    for (const char c: name) {
+        if (label.size() >= LABEL) break;
+        // One '-' for a whole UTF-8 character
+        if ((static_cast<unsigned char>(c) & 0xC0) == 0x80) continue;
+
         const bool kept = std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.';
 
         label += kept ? c : '-';

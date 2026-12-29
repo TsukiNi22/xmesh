@@ -61,6 +61,7 @@ struct QueuedJob {
     std::string id;
     std::string owner; // device that asked
     std::string name; // of the capture
+    std::string upload; // it came from, so that finishing it again gives this job. Not sent to clients
     xmesh::compute::QueueState state = xmesh::compute::QueueState::Waiting;
     std::string step; // under way
     std::uint64_t done = 0;
@@ -108,7 +109,8 @@ class JobQueue {
         void stop(void); // the running job waits again for the next start
         bool step(const std::stop_token& stop = {}); // runs the next waiting job here, false: none
         // The capture is moved into the queue. Throws Write
-        _nodiscard xmesh::compute::QueuedJob submit(std::string_view owner, std::string_view name, const std::filesystem::path& capture);
+        _nodiscard xmesh::compute::QueuedJob submit(std::string_view owner, std::string_view name, const std::filesystem::path& capture,
+            std::string_view upload = "");
         _nodiscard std::vector<xmesh::compute::QueuedJob> jobs(std::string_view owner = "") const;
         _nodiscard std::optional<xmesh::compute::QueuedJob> find(std::string_view id, std::string_view owner = "") const;
         void cancel(std::string_view id, std::string_view owner = ""); // throws InvalidArgument: unknown job
@@ -135,11 +137,12 @@ class JobQueue {
 //----------------------------------------------------------------//
 /* PROTOTYPE */
 _nodiscard inline std::string_view state_name(const xmesh::compute::QueueState state) {return xmesh::compute::STATE_NAMES[static_cast<std::size_t>(state)];};
-_nodiscard x::app::Value job_json(const xmesh::compute::QueuedJob& job); // without the owner
+_nodiscard x::app::Value job_json(const xmesh::compute::QueuedJob& job); // without the owner and the upload
 // Ids of the waiting and running jobs whose device is removed or banned. No owner: of this machine, kept
 _nodiscard std::vector<std::string> jobs_without_device(const std::vector<xmesh::compute::QueuedJob>& jobs,
     const std::vector<x::security::Device>& devices);
-// The complete upload becomes a waiting job. Throws InvalidArgument, Codec: see UploadStore::finish
+// The complete upload becomes a waiting job. Asked again with the same id, gives that job. Throws InvalidArgument,
+// Codec: see UploadStore::finish
 _nodiscard xmesh::compute::QueuedJob submit_upload(xmesh::compute::UploadStore& uploads, xmesh::compute::JobQueue& queue,
     std::string_view id, std::string_view owner);
 
