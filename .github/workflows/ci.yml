@@ -11,17 +11,17 @@ permissions:
 
 jobs:
   decide:
-    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-decide.yml@v0.8.1
 
   lint:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-lint.yml@v0.8.1
 
   tests:
     needs: decide
     if: needs.decide.outputs.ignore == 'false'
-    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-unit-tests.yml@v0.8.1
     with:
       dependencies: >-
         libx libx-db libx-as libx-ui-dev json-devel tomlplusplus-devel openssl-devel qt6-qtbase-devel
@@ -35,7 +35,7 @@ jobs:
   packages:
     needs: [decide, tests]
     if: needs.decide.outputs.build == 'true' || contains(github.event.head_commit.message, '[windows]')
-    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-packages.yml@v0.8.1
     with:
       publish: ${{ needs.decide.outputs.build == 'true' }}
       stable: ${{ needs.decide.outputs.stable }}
@@ -108,7 +108,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.8.0
+          ref: v0.8.1
           path: .libx
 
       - name: Test the Java of the application
@@ -161,7 +161,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.8.0
+          ref: v0.8.1
           path: .libx
 
       - name: Download the packages
@@ -202,7 +202,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TsukiNi22/libx
-          ref: v0.8.0
+          ref: v0.8.1
           path: .libx
 
       - name: Download the packages
@@ -265,13 +265,13 @@ jobs:
   release:
     needs: [packages, android]
     if: github.ref_type == 'tag'
-    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-release.yml@v0.8.1
     secrets:
       XSUITE_UPDATE_KEY: ${{ secrets.XSUITE_UPDATE_KEY }}
 
   docs:
     needs: decide
     if: needs.decide.outputs.ignore == 'false' && github.ref_type == 'branch'
-    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.8.0
+    uses: TsukiNi22/libx/.github/workflows/x-docs.yml@v0.8.1
     with:
       exclude: dev

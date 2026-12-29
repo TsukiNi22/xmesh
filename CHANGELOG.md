@@ -37,6 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compute link: tighter limits until a link is paired; open links and waiting jobs follow the changes of `xmesh devices`
 - Compute link: a cut upload, download or connection is retried by itself (phone, web, command line) and goes on at its offset for 1 hour; sending twice makes one job
 - Compute link: models and logs are fetched by pieces of 1 MiB (`?offset=`, `X-File-Size`)
+- Empty views say what to do first; panels that need a model stay hidden until there is one
+- Window: photos and a capture file are dropped in, projects are searched, size and place are remembered
+- Web page: projects are searched; an unbuilt project says what to do next
+- Terminal: an empty list says how to start, a wrong choice is told, menus fit 80 columns
+- Phone: the capture screen says how to start, its buttons fit a narrow screen
 - Requires libx 0.8: its worker thread, SHA-256, async routes and pinned connection
 - Printed markers: read by a task with progress and cancel (window, web, terminal); reading the photos takes longer
 - Android app: a scanned code reaches the web page without passing by its address
